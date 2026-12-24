@@ -9,7 +9,7 @@ NSUserDefaults *HTPNPrefs(void) {
     dispatch_once(&once, ^{
         d = [[NSUserDefaults alloc] initWithSuiteName:@"com.xxhtpnxx.safarihtpn"];
         [d registerDefaults:@{
-            @"dock": @YES, @"address": @YES, @"strip": @YES, @"hideNative": @YES,
+            @"dock": @YES, @"address": @YES, @"strip": @YES, @"hideNative": @YES, @"iconsOnly": @NO,
             @"blockApp": @YES, @"blockCookie": @YES, @"blockRedirect": @YES,
         }];
     });
@@ -54,8 +54,8 @@ UIColor *HTPNColor(NSString *name) {
     dispatch_once(&once, ^{
         table = @{ // tối, sáng
             @"bg": @[@0x10161D, @0xFFFFFF], @"ink": @[@0xF2F5F7, @0x17212B], @"mut": @[@0xA3B0BC, @0x55636F],
-            @"bar": @[@0x1D262F, @0xEEF2F5], @"key": @[@0x2A3641, @0xFFFFFF], @"line": @[@0x33414D, @0xD3DBE1],
-            @"accent": @[@0xFFB45C, @0xB34700], @"onAccent": @[@0x2B1600, @0xFFFFFF],
+            @"bar": @[@0x171B20, @0xF7F8FA], @"key": @[@0x282E35, @0xE6EAEE], @"line": @[@0x30373F, @0xD3DBE1],
+            @"accent": @[@0x6FB1FF, @0x0A66D6], @"onAccent": @[@0x04203F, @0xFFFFFF],
         };
     });
     NSArray *pair = table[name];

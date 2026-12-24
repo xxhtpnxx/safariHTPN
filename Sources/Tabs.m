@@ -50,12 +50,13 @@ static BOOL Interesting(NSString *type) {
     return [type containsString:@"Browser"] || [type containsString:@"Tab"];
 }
 
-/// Đi theo các ivar kiểu Browser*/Tab* từ root view controller để tìm TabController.
-static id FindController(void) {
-    static __weak id cached;
-    id c = cached;
+/// Đi theo các ivar kiểu Browser*/Tab* từ root view controller để tìm đối tượng của Safari.
+static id Find(NSString *name) {
+    static NSMapTable *cache;
+    if (!cache) cache = [NSMapTable strongToWeakObjectsMapTable];
+    id c = [cache objectForKey:name];
     if (c) return c;
-    Class target = NSClassFromString(@"TabController");
+    Class target = NSClassFromString(name);
     UIWindow *w = HTPNWindow();
     if (!target || !w.rootViewController) return nil;
     NSMutableArray *queue = [NSMutableArray arrayWithObject:w.rootViewController];
@@ -67,7 +68,7 @@ static id FindController(void) {
         id obj = queue[i];
         if ([seen containsObject:obj]) continue;
         [seen addObject:obj];
-        if ([obj isKindOfClass:target]) return cached = obj;
+        if ([obj isKindOfClass:target]) { [cache setObject:obj forKey:name]; return obj; }
         if ([obj isKindOfClass:UIViewController.class]) [queue addObjectsFromArray:((UIViewController *)obj).childViewControllers];
         for (NSString *n in @[@"tabController", @"browserController"]) {
             id v = Get(obj, @[n]);
@@ -87,6 +88,8 @@ static id FindController(void) {
     }
     return nil;
 }
+
+static id FindController(void) { return Find(@"TabController"); }
 
 NSArray *HTPNTabs(void) {
     id v = Get(FindController(), @[@"tabs", @"currentTabs", @"tabDocuments", @"currentTabDocuments", @"allTabDocuments"]);
@@ -136,14 +139,67 @@ BOOL HTPNNewTab(void) {
         || Call(browser, @[@"openNewTab", @"openNewTab:", @"newTabKeyPressed", @"newTabKeyPressed:"], nil);
 }
 
+/// Nút tải gốc của Safari đang có trên màn hình, nếu có.
+static UIControl *NativeDownloadControl(UIView *v) {
+    if ([v isKindOfClass:WKWebView.class] || [NSStringFromClass(v.class) hasPrefix:@"HTPN"]) return nil;
+    if ([v isKindOfClass:UIControl.class]) {
+        NSString *s = [NSString stringWithFormat:@"%@ %@", NSStringFromClass(v.class), v.accessibilityIdentifier ?: @""];
+        if ([s rangeOfString:@"download" options:NSCaseInsensitiveSearch].length) return (UIControl *)v;
+    }
+    for (UIView *c in v.subviews) {
+        UIControl *hit = NativeDownloadControl(c);
+        if (hit) return hit;
+    }
+    return nil;
+}
+
+void HTPNShowNativeDownloads(void) {
+    UIWindow *w = HTPNWindow();
+    NSRegularExpression *ok = [NSRegularExpression regularExpressionWithPattern:@"^_?(show|present|toggle)Downloads(Popover|View|ViewController|UI|List)?(Animated)?(From\\w*)?:?$" options:0 error:nil];
+    for (id obj in @[Find(@"BrowserController") ?: NSNull.null, w.rootViewController ?: NSNull.null]) {
+        for (Class k = object_getClass(obj); k && ![NSStringFromClass(k) hasPrefix:@"UI"] && k != NSObject.class && obj != NSNull.null; k = class_getSuperclass(k)) {
+            unsigned count = 0;
+            Method *ms = class_copyMethodList(k, &count);
+            NSString *hit = nil;
+            for (unsigned i = 0; i < count && !hit; i++) {
+                NSString *n = NSStringFromSelector(method_getName(ms[i]));
+                if ([ok firstMatchInString:n options:0 range:NSMakeRange(0, n.length)]) hit = n;
+            }
+            free(ms);
+            if (hit && Call(obj, @[hit], nil)) return;
+        }
+    }
+    UIControl *button = NativeDownloadControl(w);
+    if (button) { [button sendActionsForControlEvents:UIControlEventTouchUpInside]; return; }
+    // Không gọi được danh sách gốc: mở app Tệp, nơi Safari lưu các tệp đã tải.
+    [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"shareddocuments://"] options:@{} completionHandler:^(BOOL opened) {
+        if (!opened) HTPNToast(@"Không mở được danh sách tải của Safari", nil, nil);
+    }];
+}
+
+/// Tên class và khung của các thanh, không kèm nội dung trang.
+static void Bars(UIView *v, UIWindow *w, NSMutableString *out, int depth) {
+    if (depth > 14 || [v isKindOfClass:WKWebView.class]) {
+        if ([v isKindOfClass:WKWebView.class]) [out appendFormat:@"WEB %@ %@ inset %@\n", v.class, NSStringFromCGRect([v convertRect:v.bounds toView:w]), NSStringFromUIEdgeInsets(((WKWebView *)v).scrollView.contentInset)];
+        return;
+    }
+    NSString *n = NSStringFromClass(v.class);
+    if ([n hasPrefix:@"HTPN"]) return;
+    if ([n rangeOfString:@"Bar|Capsule|Backdrop|Download" options:NSRegularExpressionSearch].length)
+        [out appendFormat:@"%@ %@ a=%.1f%@\n", n, NSStringFromCGRect([v convertRect:v.bounds toView:w]), v.alpha, v.hidden ? @" hidden" : @""];
+    for (UIView *c in v.subviews) Bars(c, w, out, depth + 1);
+}
+
 NSString *HTPNDiagnostics(void) {
     struct utsname u;
     uname(&u);
-    NSMutableString *s = [NSMutableString stringWithFormat:@"SafariHTPN 0.1.0\niOS %@ (%s)\nroot: %@\nTabController: %@\nso tab: %lu\n",
+    NSMutableString *s = [NSMutableString stringWithFormat:@"SafariHTPN 0.2.0\niOS %@ (%s)\nroot: %@\nTabController: %@\nso tab: %lu\n",
         UIDevice.currentDevice.systemVersion, u.machine, NSStringFromClass(HTPNWindow().rootViewController.class),
         FindController() ? @"tim thay" : @"KHONG thay", (unsigned long)HTPNTabs().count];
+    [s appendString:@"\n== Cac thanh\n"];
+    if (HTPNWindow()) Bars(HTPNWindow(), HTPNWindow(), s, 0);
     id tab = HTPNActiveTab();
-    NSMutableArray *names = [@[@"TabController", @"BrowserController", @"_SFToolbar", @"SFCapsuleView"] mutableCopy];
+    NSMutableArray *names = [@[@"TabController", @"BrowserController", @"BrowserRootViewController", @"_SFToolbar", @"SFCapsuleView"] mutableCopy];
     if (tab) [names addObject:NSStringFromClass([tab class])];
     for (NSString *name in names) {
         Class k = NSClassFromString(name);
@@ -153,7 +209,7 @@ NSString *HTPNDiagnostics(void) {
         NSMutableArray *list = [NSMutableArray new];
         for (unsigned i = 0; i < count; i++) {
             NSString *m = NSStringFromSelector(method_getName(ms[i]));
-            if ([m rangeOfString:@"tab|toolbar|bookmark|history|private|reader" options:NSRegularExpressionSearch | NSCaseInsensitiveSearch].length) [list addObject:m];
+            if ([m rangeOfString:@"tab|toolbar|bookmark|history|private|reader|download" options:NSRegularExpressionSearch | NSCaseInsensitiveSearch].length) [list addObject:m];
         }
         free(ms);
         [list sortUsingSelector:@selector(compare:)];

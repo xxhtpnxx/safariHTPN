@@ -75,7 +75,7 @@ static NSString *SafeName(NSString *name) {
     return @{@"id": self.identifier, @"url": self.url.absoluteString, @"name": self.name, @"folder": self.folder ?: @"Khác",
              @"state": @(self.state), @"total": @(self.total), @"received": @(self.received), @"referer": self.referer ?: @"", @"agent": self.agent ?: @"",
              @"validator": self.validator ?: @"", @"ranged": @(self.ranged), @"named": @(self.named),
-             @"parts": [[NSArray alloc] initWithArray:self.parts ?: @[] copyItems:YES]};
+             @"mark": self.mark ?: NSData.data, @"parts": [[NSArray alloc] initWithArray:self.parts ?: @[] copyItems:YES]};
 }
 
 - (instancetype)initWithPlist:(NSDictionary *)p {
@@ -85,6 +85,7 @@ static NSString *SafeName(NSString *name) {
     _referer = p[@"referer"]; _agent = p[@"agent"]; _validator = p[@"validator"];
     _ranged = [p[@"ranged"] boolValue]; _named = [p[@"named"] boolValue];
     _state = [p[@"state"] integerValue] == HTPNRunning ? HTPNPaused : [p[@"state"] integerValue];
+    if ([p[@"mark"] length]) _mark = p[@"mark"];
     if ([p[@"parts"] count]) {
         _parts = [NSMutableArray new];
         for (NSDictionary *d in p[@"parts"]) [_parts addObject:[d mutableCopy]];
@@ -305,10 +306,13 @@ static NSString *SafeName(NSString *name) {
     }
     if (![fm moveItemAtPath:self.partial toPath:self.path error:nil]) { [self fail:@"Không lưu được tệp"]; return; }
     if (!self.total) self.total = self.received;
+    BOOL wanted = HTPNFolderName() != nil;
+    if (wanted) self.mark = HTPNExport(self.path, self.folder);
     self.state = HTPNDone;
     self.message = nil;
     [HTPNDownloads.shared save];
     NSString *name = self.name;
+    if (wanted && !self.mark) name = [name stringByAppendingString:@". Không ghi được vào thư mục đã chọn nên tệp vẫn ở trong trình tải"];
     dispatch_async(dispatch_get_main_queue(), ^{ HTPNToast([@"Đã tải xong " stringByAppendingString:name], @"Xem", ^{ HTPNShowDownloads(); }); });
 }
 
@@ -370,7 +374,7 @@ static NSString *SafeName(NSString *name) {
     [Queue() addOperationWithBlock:^{
         BOOL done = item.state == HTPNDone;
         if (item.state == HTPNRunning) { item.state = HTPNPaused; [item closeSession]; }
-        [NSFileManager.defaultManager removeItemAtPath:done ? item.path : item.partial error:nil];
+        if (!item.mark) [NSFileManager.defaultManager removeItemAtPath:done ? item.path : item.partial error:nil];
     }];
     [self save];
 }

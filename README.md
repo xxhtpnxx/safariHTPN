@@ -1,8 +1,8 @@
 # SafariHTPN
 
-Tweak cho Safari trên iOS đã jailbreak: thanh nổi 2 hàng, mỗi hàng 5 nút tùy chỉnh, chặn phiền, bắt media và trình tải nhiều luồng.
+Tweak cho Safari trên iOS đã jailbreak: thanh gắn liền dưới Safari, 2 hàng, mỗi hàng 5 nút tùy chỉnh, chặn phiền, bắt media và trình tải nhiều luồng.
 
-Bản 0.1.0 **chưa được thử trên máy thật**. Cần iOS 14 trở lên (rootful) hoặc iOS 15 trở lên (rootless).
+Đang trong giai đoạn thử nghiệm. Cần iOS 14 trở lên (rootful) hoặc iOS 15 trở lên (rootless).
 
 ## Lấy file .deb
 
@@ -14,7 +14,7 @@ Tự build khi đã có Theos: `make package THEOS_PACKAGE_SCHEME=rootless`.
 
 ## Dùng
 
-- Giữ lên thanh nổi để mở phần tùy chỉnh nút và cài đặt.
+- Giữ lên thanh dưới để mở phần tùy chỉnh nút và cài đặt.
 - Cuộn xuống thì thanh thu nhỏ, cuộn lên thì mở lại.
 - Safari sập 3 lần liên tiếp ngay sau khi mở thì lần mở sau tweak tự tắt.
 
@@ -23,7 +23,8 @@ Tự build khi đã có Theos: `make package THEOS_PACKAGE_SCHEME=rootless`.
 - Tab dùng API riêng của Safari, tên method đổi theo iOS. Nếu nút tab báo chưa hỗ trợ, bấm **Copy chẩn đoán** và gửi lại.
 - Chưa có: lịch sử, dấu trang, Reader, tab riêng tư, nhóm tab, tiện ích, tải HLS (`.m3u8`).
 - Nội dung có DRM không tải được và sẽ không được hỗ trợ.
-- Tệp tải nằm trong thư mục riêng của Safari. Bấm **Mở** để lưu sang Tệp hoặc Ảnh.
+- Tệp tải mặc định nằm trong thư mục riêng của Safari. Chọn **Nơi lưu tệp tải** trong Cài đặt để tự chuyển vào app Tệp.
+- Nút **Tải Safari** mở danh sách tải gốc. Nếu không gọi được trên bản iOS đang dùng thì mở app Tệp.
 - Tải tạm ngưng khi iOS dừng Safari ở nền, mở lại Safari để tiếp tục.
 
 ## Mã nguồn
@@ -34,5 +35,6 @@ Tự build khi đã có Theos: `make package THEOS_PACKAGE_SCHEME=rootless`.
 | `Web.mm` | Script trong trang, chặn phiền, bắt media |
 | `Tabs.m` | Tìm và điều khiển tab |
 | `Download.m` | Tải nhiều luồng, tải tiếp |
+| `Folder.m` | Nơi lưu trong app Tệp |
 | `Actions.m` | Danh sách nút và việc từng nút làm |
 | `Dock.m`, `Panels.m` | Giao diện |

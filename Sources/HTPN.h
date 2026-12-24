@@ -39,6 +39,7 @@ BOOL HTPNSelectTab(id tab);
 BOOL HTPNCloseTab(id tab);
 BOOL HTPNNewTab(void);
 NSString *HTPNDiagnostics(void);
+void HTPNShowNativeDownloads(void);
 
 // Actions.m
 NSArray<NSString *> *HTPNAllActions(void);
@@ -54,6 +55,13 @@ void HTPNShowMedia(void);
 void HTPNShowDownloads(void);
 void HTPNShowTabs(void);
 void HTPNShowCustomize(void);
+
+// Folder.m
+NSString *HTPNFolderName(void); // nil: chưa chọn
+void HTPNPickFolder(void (^done)(void));
+void HTPNForgetFolder(void);
+/// Chuyển tệp vào thư mục đã chọn; trả về bookmark của tệp mới, nil nếu không được.
+NSData *HTPNExport(NSString *path, NSString *folder);
 
 // Dock.m
 void HTPNDockAttach(void);
@@ -73,6 +81,7 @@ typedef NS_ENUM(NSInteger, HTPNState) { HTPNPaused, HTPNRunning, HTPNDone, HTPNF
 @property (atomic) double speed;
 @property (atomic, copy) NSArray<NSNumber *> *fractions;
 @property (nonatomic, readonly) NSString *path;
+@property (atomic, copy) NSData *mark; // khác nil: tệp đã chuyển sang app Tệp
 - (void)resume;
 - (void)pause;
 @end

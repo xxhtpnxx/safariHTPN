@@ -287,7 +287,19 @@ void HTPNShowMedia(void) {
 #pragma mark - Trình tải
 
 static void ShareFile(HTPNItem *i, UIView *source) {
-    UIActivityViewController *s = [[UIActivityViewController alloc] initWithActivityItems:@[[NSURL fileURLWithPath:i.path]] applicationActivities:nil];
+    NSURL *url = [NSURL fileURLWithPath:i.path];
+    if (i.mark) {
+        BOOL stale = NO;
+        url = [NSURL URLByResolvingBookmarkData:i.mark options:0 relativeToURL:nil bookmarkDataIsStale:&stale error:nil];
+    }
+    BOOL scoped = i.mark && [url startAccessingSecurityScopedResource];
+    if (!url || ![NSFileManager.defaultManager fileExistsAtPath:url.path]) {
+        if (scoped) [url stopAccessingSecurityScopedResource];
+        HTPNToast(@"Không thấy tệp, có thể tệp đã bị xóa hoặc chuyển chỗ", nil, nil);
+        return;
+    }
+    UIActivityViewController *s = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil];
+    if (scoped) s.completionWithItemsHandler = ^(UIActivityType t, BOOL ok, NSArray *items, NSError *e) { [url stopAccessingSecurityScopedResource]; };
     s.popoverPresentationController.sourceView = source;
     s.popoverPresentationController.sourceRect = source.bounds;
     [HTPNTop() presentViewController:s animated:YES completion:nil];
@@ -303,7 +315,7 @@ void HTPNShowDownloads(void) {
             HTPNLine *l = [HTPNLine title:i.name.length ? i.name : i.url.lastPathComponent detail:nil symbol:nil];
             NSString *sizes = i.total > 0 ? [NSString stringWithFormat:@"%@ / %@", Bytes(i.received), Bytes(i.total)] : Bytes(i.received);
             if (i.state == HTPNDone) {
-                l.detail = [NSString stringWithFormat:@"%@, thư mục %@", Bytes(i.total), i.folder];
+                l.detail = [NSString stringWithFormat:@"%@, %@ %@", Bytes(i.total), i.mark ? @"trong app Tệp, mục" : @"thư mục", i.folder];
                 l.button = @"Mở";
                 l.tap = ^(UIView *s) { ShareFile(i, s); };
             } else if (i.state == HTPNRunning) {
@@ -319,6 +331,10 @@ void HTPNShowDownloads(void) {
                 l.tap = ^(UIView *s) { [i resume]; };
             }
             l.remove = ^{
+                if (i.mark) {
+                    HTPNConfirm(@"Bỏ khỏi danh sách?", @"Tệp vẫn còn trong app Tệp.", @"Bỏ", ^{ [HTPNDownloads.shared remove:i]; });
+                    return;
+                }
                 HTPNConfirm(@"Xóa tệp này?", @"Tệp trong trình tải bị xóa và không khôi phục được.", @"Xóa", ^{ [HTPNDownloads.shared remove:i]; });
             };
             [(i.state == HTPNDone ? done : active) addObject:l];
@@ -525,9 +541,10 @@ void HTPNShowTabs(void) { Present([[HTPNTabGrid alloc] initWithCollectionViewLay
 }
 - (void)settings {
     HTPNList *list = [[HTPNList alloc] initWithTitle:@"Cài đặt"];
+    __weak HTPNList *weakList = list;
     list.build = ^NSArray *{
         NSMutableArray *rows = [NSMutableArray new];
-        for (NSArray *r in @[@[@"Thanh địa chỉ trong dock", @"address"], @[@"Dải tab", @"strip"], @[@"Ẩn thanh công cụ gốc", @"hideNative"]]) {
+        for (NSArray *r in @[@[@"Thanh địa chỉ trong dock", @"address"], @[@"Chỉ hiện icon", @"iconsOnly"], @[@"Dải tab", @"strip"], @[@"Ẩn thanh công cụ gốc", @"hideNative"]]) {
             HTPNLine *l = [HTPNLine title:r[0] detail:nil symbol:nil];
             NSString *key = r[1];
             l.on = @(HTPNFlag(key));
@@ -536,7 +553,16 @@ void HTPNShowTabs(void) { Present([[HTPNTabGrid alloc] initWithCollectionViewLay
         }
         HTPNLine *d = [HTPNLine title:@"Copy chẩn đoán" detail:@"Phiên bản iOS và tên method của Safari, không có lịch sử duyệt web" symbol:nil];
         d.tap = ^(UIView *s) { UIPasteboard.generalPasteboard.string = HTPNDiagnostics(); HTPNToast(@"Đã copy chẩn đoán", nil, nil); };
-        return @[rows, @[d]];
+        NSString *folder = HTPNFolderName();
+        HTPNLine *place = [HTPNLine title:@"Nơi lưu tệp tải" detail:folder ?: @"Trong trình tải. Chạm để chọn thư mục trong app Tệp" symbol:nil];
+        place.tap = ^(UIView *s) { HTPNPickFolder(^{ [weakList reload]; }); };
+        NSMutableArray *saving = [@[place] mutableCopy];
+        if (folder) {
+            HTPNLine *reset = [HTPNLine title:@"Lưu lại trong trình tải" detail:@"Bỏ thư mục đã chọn, tệp đã lưu vẫn còn" symbol:nil];
+            reset.tap = ^(UIView *s) { HTPNForgetFolder(); [weakList reload]; };
+            [saving addObject:reset];
+        }
+        return @[rows, saving, @[d]];
     };
     [self.navigationController pushViewController:list animated:YES];
 }

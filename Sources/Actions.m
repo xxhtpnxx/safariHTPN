@@ -6,6 +6,7 @@ static NSArray *Table(void) { // id, tên, SF Symbol
         @[@"back", @"Quay lại", @"chevron.left"], @[@"forward", @"Tiếp", @"chevron.right"], @[@"share", @"Chia sẻ", @"square.and.arrow.up"],
         @[@"tabs", @"Tab", @"square.on.square"], @[@"close", @"Đóng tab", @"xmark.square"], @[@"block", @"Chặn", @"shield"],
         @[@"media", @"Media", @"play.rectangle"], @[@"downloads", @"Tải", @"arrow.down.to.line"], @[@"new", @"Tab mới", @"plus"],
+        @[@"nativeDownloads", @"Tải Safari", @"arrow.down.circle"],
         @[@"desktop", @"Desktop", @"desktopcomputer"], @[@"refresh", @"Tải lại", @"arrow.clockwise"], @[@"paste", @"Dán và tìm", @"doc.on.clipboard"],
         @[@"find", @"Tìm chữ", @"magnifyingglass"], @[@"duplicates", @"Tab trùng", @"square.stack"], @[@"others", @"Tab khác", @"rectangle.stack.badge.minus"],
         @[@"js", @"Chèn JS", @"curlybraces"], @[@"sitedata", @"Xóa dữ liệu", @"trash"], @[@"copy", @"Copy link", @"link"],
@@ -25,7 +26,7 @@ NSString *HTPNActionSymbol(NSString *a) { return Entry(a)[2]; }
 
 NSArray<NSString *> *HTPNRow(NSInteger row) {
     NSArray *saved = [HTPNPrefs() stringArrayForKey:row ? @"row2" : @"row1"]
-        ?: (row ? @[@"block", @"media", @"downloads", @"new", @"desktop"] : @[@"back", @"forward", @"share", @"tabs", @"close"]);
+        ?: (row ? @[@"block", @"media", @"downloads", @"nativeDownloads", @"new"] : @[@"back", @"forward", @"share", @"tabs", @"close"]);
     NSMutableArray *out = [NSMutableArray new];
     for (NSString *a in saved) if (Entry(a) && out.count < 5) [out addObject:a];
     return out;
@@ -57,6 +58,7 @@ void HTPNRun(NSString *a) {
     if ([a isEqual:@"block"]) { HTPNShowBlock(); return; }
     if ([a isEqual:@"media"]) { HTPNShowMedia(); return; }
     if ([a isEqual:@"downloads"]) { HTPNShowDownloads(); return; }
+    if ([a isEqual:@"nativeDownloads"]) { HTPNShowNativeDownloads(); return; }
     if ([a isEqual:@"customize"]) { HTPNShowCustomize(); return; }
     if ([a isEqual:@"close"]) { if (!HTPNCloseTab(HTPNActiveTab())) Unsupported(); return; }
     if ([a isEqual:@"others"]) {
