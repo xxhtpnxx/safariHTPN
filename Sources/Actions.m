@@ -7,6 +7,9 @@ static NSArray *Table(void) { // id, tên, SF Symbol
         @[@"tabs", @"Tab", @"square.on.square"], @[@"close", @"Đóng tab", @"xmark.square"], @[@"block", @"Chặn", @"shield"],
         @[@"media", @"Media", @"play.rectangle"], @[@"downloads", @"Tải", @"arrow.down.to.line"], @[@"new", @"Tab mới", @"plus"],
         @[@"nativeDownloads", @"Tải Safari", @"arrow.down.circle"],
+        @[@"reopen", @"Mở lại", @"arrow.uturn.backward"], @[@"history", @"Lịch sử", @"clock"], @[@"bookmarks", @"Dấu trang", @"book"],
+        @[@"addBookmark", @"Lưu trang", @"bookmark"], @[@"reader", @"Reader", @"doc.plaintext"], @[@"private", @"Riêng tư", @"eyeglasses"],
+        @[@"translate", @"Dịch", @"character.bubble"],
         @[@"desktop", @"Desktop", @"desktopcomputer"], @[@"refresh", @"Tải lại", @"arrow.clockwise"], @[@"paste", @"Dán và tìm", @"doc.on.clipboard"],
         @[@"find", @"Tìm chữ", @"magnifyingglass"], @[@"duplicates", @"Tab trùng", @"square.stack"], @[@"others", @"Tab khác", @"rectangle.stack.badge.minus"],
         @[@"js", @"Chèn JS", @"curlybraces"], @[@"sitedata", @"Xóa dữ liệu", @"trash"], @[@"copy", @"Copy link", @"link"],
@@ -25,10 +28,24 @@ NSString *HTPNActionTitle(NSString *a) { return Entry(a)[1]; }
 NSString *HTPNActionSymbol(NSString *a) { return Entry(a)[2]; }
 
 NSArray<NSString *> *HTPNRow(NSInteger row) {
-    NSArray *saved = [HTPNPrefs() stringArrayForKey:row ? @"row2" : @"row1"]
-        ?: (row ? @[@"block", @"media", @"downloads", @"nativeDownloads", @"new"] : @[@"back", @"forward", @"share", @"tabs", @"close"]);
+    NSArray *first = @[@"back", @"forward", @"share", @"tabs", @"reopen", @"private", @"reader"];
+    NSArray *second = @[@"block", @"media", @"downloads", @"nativeDownloads", @"history", @"bookmarks", @"translate"];
+    NSArray *a = [HTPNPrefs() stringArrayForKey:@"row1"], *b = [HTPNPrefs() stringArrayForKey:@"row2"];
+    if (a && b && ![HTPNPrefs() boolForKey:@"rows04"]) {
+        // Đã tự xếp nút ở bản cũ: giữ nguyên, chỉ thêm nút mới vào chỗ trống.
+        NSMutableArray *x = [a mutableCopy], *y = [b mutableCopy];
+        for (NSString *n in @[@"reopen", @"private", @"reader", @"history", @"bookmarks", @"translate"]) {
+            if ([x containsObject:n] || [y containsObject:n]) continue;
+            if (x.count < 7) [x addObject:n]; else if (y.count < 7) [y addObject:n];
+        }
+        [HTPNPrefs() setObject:x forKey:@"row1"];
+        [HTPNPrefs() setObject:y forKey:@"row2"];
+        a = x; b = y;
+    }
+    [HTPNPrefs() setBool:YES forKey:@"rows04"];
+    NSArray *saved = row ? (b ?: second) : (a ?: first);
     NSMutableArray *out = [NSMutableArray new];
-    for (NSString *a in saved) if (Entry(a) && out.count < 5) [out addObject:a];
+    for (NSString *n in saved) if (Entry(n) && (NSInteger)out.count < HTPNPerRow()) [out addObject:n];
     return out;
 }
 
@@ -58,6 +75,19 @@ void HTPNRun(NSString *a) {
     if ([a isEqual:@"block"]) { HTPNShowBlock(); return; }
     if ([a isEqual:@"media"]) { HTPNShowMedia(); return; }
     if ([a isEqual:@"downloads"]) { HTPNShowDownloads(); return; }
+    BOOL (^sheet)(void) = ^BOOL{ return HTPNWindow().rootViewController.presentedViewController != nil; };
+    if ([a isEqual:@"reopen"]) { HTPNReopenTab(); return; }
+    if ([a isEqual:@"history"]) { HTPNBrowser(@[@"showHistoryCollectionKeyPressed", @"showHistoryCollectionAlternativeKeyPressed", @"toggleBookmarksKeyPressed"], sheet, @"Không mở được lịch sử"); return; }
+    if ([a isEqual:@"bookmarks"]) { HTPNBrowser(@[@"showBookmarksCollectionKeyPressed", @"toggleBookmarksKeyPressed", @"toggleBookmarksPresentation"], sheet, @"Không mở được dấu trang"); return; }
+    if ([a isEqual:@"private"]) {
+        BOOL was = HTPNIsPrivate();
+        HTPNBrowser(@[@"togglePrivateBrowsingEnabled"], ^BOOL{
+            if (HTPNIsPrivate() == was) return NO;
+            HTPNToast(was ? @"Đã về chế độ thường" : @"Đang duyệt riêng tư", nil, nil);
+            return YES;
+        }, @"Không đổi được chế độ riêng tư");
+        return;
+    }
     if ([a isEqual:@"nativeDownloads"]) { HTPNShowNativeDownloads(); return; }
     if ([a isEqual:@"customize"]) { HTPNShowCustomize(); return; }
     if ([a isEqual:@"close"]) { if (!HTPNCloseTab(HTPNActiveTab())) Unsupported(); return; }
@@ -85,6 +115,14 @@ void HTPNRun(NSString *a) {
         return;
     }
     if (!web) { HTPNToast(@"Chưa có trang nào đang mở", nil, nil); return; }
+    if ([a isEqual:@"translate"]) { HTPNTranslate(); return; }
+    if ([a isEqual:@"addBookmark"]) { HTPNBrowser(@[@"addBookmarkForCurrentTab", @"addToBookmarks:"], sheet, @"Không lưu được trang"); return; }
+    if ([a isEqual:@"reader"]) {
+        if (HTPNBrowserFlag(@"isReaderAvailable") == 0 && HTPNBrowserFlag(@"isShowingReader") != 1) { HTPNToast(@"Trang này không có chế độ Reader", nil, nil); return; }
+        int was = HTPNBrowserFlag(@"isShowingReader");
+        HTPNBrowser(@[@"toggleReaderMode", @"toggleReaderKeyPressed", @"toggleShowingReaderForUserAction"], ^BOOL{ return was < 0 || HTPNBrowserFlag(@"isShowingReader") != was; }, @"Không bật được Reader");
+        return;
+    }
     if ([a isEqual:@"back"]) [web goBack];
     else if ([a isEqual:@"forward"]) [web goForward];
     else if ([a isEqual:@"refresh"]) [web reload];

@@ -1,9 +1,9 @@
 Package: com.xxhtpnxx.safarihtpn
 Name: SafariHTPN
-Version: 0.3.0
+Version: 0.4.0
 Architecture: iphoneos-arm
 Description: Thanh 2 hang tuy chinh, chan phien, bat media va trinh tai cho Safari.
 Maintainer: xxhtpnxx
 Author: xxhtpnxx
 Section: Tweaks
-Depends: firmware (>= 15.0), mobilesubstrate
+Depends: firmware (>= 15.0), mobilesubstrate, preferenceloader

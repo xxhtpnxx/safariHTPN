@@ -9,7 +9,7 @@ NSUserDefaults *HTPNPrefs(void) {
     dispatch_once(&once, ^{
         d = [[NSUserDefaults alloc] initWithSuiteName:@"com.xxhtpnxx.safarihtpn"];
         [d registerDefaults:@{
-            @"dock": @YES, @"address": @YES, @"strip": @YES, @"hideNative": @YES, @"iconsOnly": @NO,
+            @"dock": @YES, @"address": @YES, @"strip": @YES, @"iconsOnly": @NO, @"perRow": @7, @"translateTo": @"vi",
             @"blockApp": @YES, @"blockCookie": @YES, @"blockRedirect": @YES,
         }];
     });
@@ -17,7 +17,40 @@ NSUserDefaults *HTPNPrefs(void) {
 }
 
 BOOL HTPNFlag(NSString *key) { return [HTPNPrefs() boolForKey:key]; }
-void HTPNSetFlag(NSString *key, BOOL on) { [HTPNPrefs() setBool:on forKey:key]; }
+void HTPNSetFlag(NSString *key, BOOL on) { HTPNSetValue(key, @(on)); }
+NSInteger HTPNPerRow(void) { return MIN(8, MAX(5, [HTPNPrefs() integerForKey:@"perRow"])); }
+
+// Safari chạy trong sandbox nên không đọc chung cfprefs với app Cài đặt. Hai bên trao đổi
+// qua một tệp trong /var/jb/var/mobile. Không truy cập được thì cài đặt trong Safari vẫn dùng bình thường.
+static NSString *SharedPath(void) { return @"/var/jb/var/mobile/Library/Preferences/com.xxhtpnxx.safarihtpn.shared.plist"; }
+BOOL HTPNSharedReadable(void) { return [NSDictionary dictionaryWithContentsOfFile:SharedPath()] != nil; }
+
+void HTPNSetValue(NSString *key, id value) {
+    [HTPNPrefs() setObject:value forKey:key];
+    NSMutableDictionary *all = [NSMutableDictionary dictionaryWithContentsOfFile:SharedPath()] ?: [NSMutableDictionary new];
+    all[key] = @{@"v": value, @"t": @(NSDate.date.timeIntervalSince1970)};
+    [all writeToFile:SharedPath() atomically:YES];
+}
+
+void HTPNPullShared(void) {
+    NSDictionary *all = [NSDictionary dictionaryWithContentsOfFile:SharedPath()];
+    double last = [HTPNPrefs() doubleForKey:@"pulled"], newest = last;
+    NSArray *flags = @[@"dock", @"address", @"strip", @"iconsOnly", @"blockApp", @"blockCookie", @"blockRedirect"];
+    for (NSString *key in all) {
+        NSDictionary *e = [all[key] isKindOfClass:NSDictionary.class] ? all[key] : nil;
+        double t = [e[@"t"] isKindOfClass:NSNumber.class] ? [e[@"t"] doubleValue] : 0;
+        if (t <= last) continue;
+        newest = MAX(newest, t);
+        BOOL number = ([flags containsObject:key] || [key isEqual:@"perRow"]) && [e[@"v"] isKindOfClass:NSNumber.class];
+        BOOL text = [key isEqual:@"translateTo"] && [e[@"v"] isKindOfClass:NSString.class];
+        if (number || text) [HTPNPrefs() setObject:e[@"v"] forKey:key];
+    }
+    if (newest > last) [HTPNPrefs() setDouble:newest forKey:@"pulled"];
+}
+
+static void SharedChanged(CFNotificationCenterRef c, void *o, CFStringRef n, const void *obj, CFDictionaryRef info) {
+    dispatch_async(dispatch_get_main_queue(), ^{ HTPNPullShared(); HTPNDockReload(); });
+}
 NSTimeInterval HTPNSinceTouch(void) { return NSProcessInfo.processInfo.systemUptime - lastTouch; }
 
 void HTPNSwizzle(Class cls, SEL sel, id (^make)(IMP)) {
@@ -158,18 +191,12 @@ __attribute__((constructor)) static void HTPNInit(void) {
                 ((void (*)(id, SEL, UIEvent *))original)(self, @selector(sendEvent:), event);
             };
         });
-        HTPNSwizzle(NSClassFromString(@"_SFToolbar"), @selector(layoutSubviews), ^id(IMP original) {
-            return ^(UIView *self) {
-                ((void (*)(id, SEL))original)(self, @selector(layoutSubviews));
-                BOOL hide = HTPNFlag(@"dock") && HTPNFlag(@"hideNative");
-                self.alpha = hide ? 0 : 1;
-                self.userInteractionEnabled = !hide;
-            };
-        });
         HTPNWebInstallHooks();
+        HTPNInstallLayoutHooks();
 
         NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
-        [nc addObserverForName:UISceneDidActivateNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) { HTPNDockAttach(); }];
+        [nc addObserverForName:UISceneDidActivateNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) { HTPNPullShared(); HTPNDockAttach(); }];
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, SharedChanged, CFSTR("com.xxhtpnxx.safarihtpn.changed"), NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
         [nc addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
             healthy(); // tự thoát ra ngoài thì không tính là sập
             [HTPNDownloads.shared save];

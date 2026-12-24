@@ -11,3 +11,14 @@ SafariHTPN_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-arc-performSele
 SafariHTPN_FRAMEWORKS = UIKit WebKit UniformTypeIdentifiers
 
 include $(THEOS_MAKE_PATH)/tweak.mk
+
+# Trang trong app Cài đặt
+BUNDLE_NAME = SafariHTPNPrefs
+SafariHTPNPrefs_FILES = Prefs/RootController.m
+SafariHTPNPrefs_CFLAGS = -fobjc-arc
+SafariHTPNPrefs_FRAMEWORKS = UIKit
+SafariHTPNPrefs_LDFLAGS = -F$(THEOS_PROJECT_DIR)/Vendor -framework Preferences
+SafariHTPNPrefs_RESOURCE_DIRS = Prefs/Resources
+SafariHTPNPrefs_INSTALL_PATH = /Library/PreferenceBundles
+
+include $(THEOS_MAKE_PATH)/bundle.mk

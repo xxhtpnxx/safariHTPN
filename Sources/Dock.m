@@ -3,7 +3,7 @@
 
 @interface HTPNKey : UIControl
 @property (nonatomic, copy) NSString *action;
-@property (nonatomic) BOOL iconOnly;
+@property (nonatomic) BOOL iconOnly, small, lit;
 @property (nonatomic, strong) UIImageView *icon;
 @property (nonatomic, strong) UILabel *label, *badge;
 @end
@@ -37,6 +37,21 @@
     self.accessibilityLabel = _label.text;
     return self;
 }
+- (void)setSmall:(BOOL)s {
+    _small = s;
+    UIImageSymbolConfiguration *c = [UIImageSymbolConfiguration configurationWithPointSize:s ? 16 : 19 weight:UIImageSymbolWeightRegular];
+    _icon.image = [UIImage systemImageNamed:HTPNActionSymbol(_action) withConfiguration:c] ?: [UIImage systemImageNamed:@"circle" withConfiguration:c];
+    _label.font = [UIFont systemFontOfSize:s ? 10 : 12];
+}
+- (void)setLit:(BOOL)on { // chức năng đang bật
+    if (_lit == on) return;
+    _lit = on;
+    self.backgroundColor = on ? HTPNColor(@"accent") : UIColor.clearColor;
+    _icon.tintColor = HTPNColor(on ? @"onAccent" : @"accent");
+    _label.textColor = HTPNColor(on ? @"onAccent" : @"ink");
+    self.layer.cornerRadius = 10;
+    self.accessibilityTraits = UIAccessibilityTraitButton | (on ? UIAccessibilityTraitSelected : 0);
+}
 - (void)setCount:(NSInteger)n {
     _badge.hidden = n <= 0;
     _badge.text = n > 99 ? @"99+" : @(n).stringValue;
@@ -47,8 +62,8 @@
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat w = self.bounds.size.width;
-    _icon.frame = _iconOnly ? self.bounds : CGRectMake(0, 4, w, 26);
-    _label.frame = CGRectMake(2, 31, w - 4, 15);
+    _icon.frame = _iconOnly ? self.bounds : _small ? CGRectMake(0, 3, w, 22) : CGRectMake(0, 4, w, 26);
+    _label.frame = _small ? CGRectMake(1, 26, w - 2, 13) : CGRectMake(2, 31, w - 4, 15);
     _label.hidden = _iconOnly;
     _badge.frame = CGRectMake(w / 2 + 6, 2, MAX(16, [_badge sizeThatFits:CGSizeMake(60, 16)].width + 8), 16);
 }
@@ -124,13 +139,14 @@
 @property (nonatomic, strong) NSArray *rows, *tabs;
 @property (nonatomic, copy) NSString *stripState;
 @property (nonatomic) BOOL collapsed;
-@property (nonatomic) CGFloat keyboard;
+@property (nonatomic) CGFloat keyboard, toldHeight;
 @property (nonatomic, strong) NSTimer *timer;
 @end
 
 static __weak HTPNDock *dock;
 static const CGFloat kPad = 8, kGap = 4, kAddress = 42, kStrip = 40, kPlus = 44, kMini = 32;
-static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
+static BOOL Small(void) { return HTPNPerRow() > 5; }
+static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 38 : 44) : (Small() ? 42 : 50); }
 
 @implementation HTPNDock
 
@@ -155,6 +171,8 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
     _plus.tintColor = HTPNColor(@"accent");
     _plus.accessibilityLabel = @"Tab mới";
     [_plus addTarget:self action:@selector(tapPlus) forControlEvents:UIControlEventTouchUpInside];
+    [_plus addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(holdPlus:)]];
+    _plus.accessibilityHint = @"Giữ để mở lại tab vừa đóng";
     [_tray addSubview:_strip];
     [_tray addSubview:_plus];
     [self addSubview:_tray];
@@ -165,6 +183,12 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
     _address.titleLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
     [_address addTarget:self action:@selector(tapAddress) forControlEvents:UIControlEventTouchUpInside];
     [self addSubview:_address];
+    // Vuốt trên ô địa chỉ: ngang để đổi tab, lên để mở lưới tab.
+    for (NSNumber *d in @[@(UISwipeGestureRecognizerDirectionLeft), @(UISwipeGestureRecognizerDirectionRight), @(UISwipeGestureRecognizerDirectionUp)]) {
+        UISwipeGestureRecognizer *g = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(swipe:)];
+        g.direction = d.unsignedIntegerValue;
+        [_address addGestureRecognizer:g];
+    }
 
     _reload = [UIButton buttonWithType:UIButtonTypeSystem];
     [_reload setImage:[UIImage systemImageNamed:@"arrow.clockwise"] forState:UIControlStateNormal];
@@ -199,6 +223,11 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
     if (_collapsed) { self.collapsed = NO; return; }
     HTPNPrompt(@"Tìm hoặc nhập địa chỉ", @"Địa chỉ trang web", HTPNActiveWebView().URL.absoluteString, @"Đi", ^(NSString *v) { HTPNOpenInput(v); });
 }
+- (void)holdPlus:(UIGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan) HTPNReopenTab(); }
+- (void)swipe:(UISwipeGestureRecognizer *)g {
+    if (g.direction == UISwipeGestureRecognizerDirectionUp) HTPNRun(@"tabs");
+    else HTPNStepTab(g.direction == UISwipeGestureRecognizerDirectionLeft ? 1 : -1);
+}
 - (void)tapPlus { HTPNRun(@"new"); }
 - (void)tapClose { HTPNRun(@"close"); HTPNDockReload(); }
 - (void)tapTab:(UIControl *)b {
@@ -208,7 +237,7 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
 - (void)keyboard:(NSNotification *)n {
     CGRect r = [n.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
     self.keyboard = MAX(0, UIScreen.mainScreen.bounds.size.height - r.origin.y);
-    self.hidden = self.keyboard > 80 || !HTPNFlag(@"dock");
+    [self refresh];
 }
 
 - (void)setCollapsed:(BOOL)c {
@@ -229,8 +258,11 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
 
 - (void)refresh {
     WKWebView *web = HTPNActiveWebView();
-    self.hidden = !HTPNFlag(@"dock") || self.keyboard > 80;
-    if (self.hidden) return;
+    BOOL on = HTPNFlag(@"dock");
+    HTPNHideNativeBars(on && !HTPNNativeTabsOpen());
+    self.hidden = !on || self.keyboard > 80 || HTPNNativeTabsOpen();
+    if (self.hidden) { [self tellSafari]; return; }
+    if (self.superview.subviews.lastObject != self) [self.superview bringSubviewToFront:self];
 
     static char key;
     if (web && !objc_getAssociatedObject(web, &key)) {
@@ -256,9 +288,11 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
         }
     }
     _tabs = HTPNTabs();
-    BOOL icons = HTPNFlag(@"iconsOnly");
+    BOOL icons = HTPNFlag(@"iconsOnly"), small = Small();
     for (HTPNKey *k in _keys) {
         if (k.iconOnly != icons) { k.iconOnly = icons; [k setNeedsLayout]; }
+        if (k.small != small) { k.small = small; [k setNeedsLayout]; }
+        if ([k.action isEqual:@"private"]) k.lit = HTPNIsPrivate();
         if ([k.action isEqual:@"block"]) [k setCount:HTPNBlockedCount(web, nil)];
         else if ([k.action isEqual:@"media"]) [k setCount:HTPNMediaFor(web).count];
         else if ([k.action isEqual:@"downloads"]) [k setCount:HTPNDownloads.shared.activeCount];
@@ -303,6 +337,16 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
     }
 }
 
+/// Chiều cao đổi thì bảo Safari tính lại lề của trang.
+- (void)tellSafari {
+    CGFloat h = HTPNDockHeight();
+    if (h == _toldHeight) return;
+    _toldHeight = h;
+    UIView *root = self.superview;
+    [root setNeedsLayout];
+    for (UIView *v = HTPNActiveWebView(); v && v != root; v = v.superview) [v setNeedsLayout];
+}
+
 - (void)place { // rộng hết màn hình, sát đáy
     UIView *w = self.superview;
     if (!w) return;
@@ -317,6 +361,7 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
     }
     self.frame = CGRectMake(0, w.bounds.size.height - height, w.bounds.size.width, height);
     [self setNeedsLayout];
+    [self tellSafari];
 }
 
 - (void)layoutSubviews {
@@ -349,7 +394,7 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
         y += kAddress + kGap;
     }
     NSUInteger n = 0;
-    CGFloat kw = w / 5;
+    CGFloat kw = w / HTPNPerRow();
     for (NSArray *row in _rows) {
         if (!row.count) continue;
         // Hàng thiếu nút thì các nút còn lại nằm giữa.
@@ -368,11 +413,13 @@ void HTPNDockAttach(void) {
     UIWindow *w = HTPNWindow();
     if (!w) return;
     HTPNDock *d = dock;
-    if (d.superview != w) {
+    // Nằm trong khung của Safari chứ không nổi trên cửa sổ, nên các bảng của Safari mở ra sẽ phủ lên như thanh gốc.
+    UIView *host = w.rootViewController.view;
+    if (d.superview != host) {
         [d removeFromSuperview];
         d = [HTPNDock new];
         d.autoresizingMask = UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleWidth;
-        [w addSubview:d];
+        [host addSubview:d];
         dock = d;
     }
     [d refresh];
@@ -385,4 +432,9 @@ void HTPNDockReload(void) {
         waiting = YES;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 5), dispatch_get_main_queue(), ^{ waiting = NO; [dock refresh]; });
     });
+}
+
+CGFloat HTPNDockHeight(void) {
+    HTPNDock *d = dock;
+    return !d.window || d.hidden ? 0 : d.bounds.size.height;
 }

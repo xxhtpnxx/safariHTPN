@@ -242,6 +242,50 @@ void HTPNOpenInput(NSString *input) {
     else HTPNToast(@"Chưa có trang nào đang mở", nil, nil);
 }
 
+// ---- Dịch trang ----
+
+/// a-b.com qua Google Dịch thành a--b-com.translate.goog, đây là chiều ngược lại.
+static NSURL *Untranslated(NSURL *url) {
+    NSString *suffix = @".translate.goog", *host = url.host.lowercaseString;
+    if (![host hasSuffix:suffix]) return nil;
+    NSString *h = [host substringToIndex:host.length - suffix.length];
+    h = [h stringByReplacingOccurrencesOfString:@"--" withString:@"/"];
+    h = [[h stringByReplacingOccurrencesOfString:@"-" withString:@"."] stringByReplacingOccurrencesOfString:@"/" withString:@"-"];
+    NSURLComponents *c = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
+    NSMutableArray *keep = [NSMutableArray new];
+    for (NSURLQueryItem *q in c.percentEncodedQueryItems) {
+        if ([q.name isEqual:@"_x_tr_sch"] && [q.value isEqual:@"http"]) c.scheme = @"http";
+        if (![q.name hasPrefix:@"_x_tr_"]) [keep addObject:q];
+    }
+    c.host = h;
+    c.percentEncodedQueryItems = keep.count ? keep : nil;
+    return c.URL;
+}
+
+void HTPNTranslate(void) {
+    WKWebView *web = HTPNActiveWebView();
+    NSURL *url = web.URL, *back = Untranslated(url);
+    if (back) { [web loadRequest:[NSURLRequest requestWithURL:back]]; return; }
+    NSString *host = url.host.lowercaseString;
+    BOOL local = ![host containsString:@"."] || [host hasSuffix:@".local"] || [host rangeOfString:@"^[0-9.]+$|:" options:NSRegularExpressionSearch].length;
+    if (![url.scheme.lowercaseString hasPrefix:@"http"] || local) { HTPNToast(@"Trang này không dịch được", nil, nil); return; }
+    void (^go)(void) = ^{
+        NSURLComponents *c = [NSURLComponents componentsWithString:@"https://translate.google.com/translate"];
+        NSMutableCharacterSet *plain = [NSMutableCharacterSet alphanumericCharacterSet];
+        [plain formIntersectionWithCharacterSet:[NSCharacterSet characterSetWithRange:NSMakeRange(0, 128)]];
+        [plain addCharactersInString:@"-._~"];
+        NSString *to = [HTPNPrefs() stringForKey:@"translateTo"] ?: @"vi";
+        c.percentEncodedQuery = [NSString stringWithFormat:@"sl=auto&tl=%@&u=%@", [to stringByAddingPercentEncodingWithAllowedCharacters:plain], [url.absoluteString stringByAddingPercentEncodingWithAllowedCharacters:plain]];
+        [web loadRequest:[NSURLRequest requestWithURL:c.URL]];
+        HTPNToast(@"Đang dịch. Bấm Dịch lần nữa để về bản gốc", nil, nil);
+    };
+    if ([HTPNPrefs() boolForKey:@"translateAsked"]) { go(); return; }
+    HTPNConfirm(@"Dịch bằng Google?", @"Địa chỉ trang này, kể cả phần sau dấu ?, được gửi cho Google Dịch. Trang cần đăng nhập thường không dịch được.", @"Dịch", ^{
+        [HTPNPrefs() setBool:YES forKey:@"translateAsked"];
+        go();
+    });
+}
+
 // ---- Chặn tự chuyển hướng ----
 
 static NSString *Site(NSString *host) {

@@ -9,6 +9,10 @@ extern "C" {
 NSUserDefaults *HTPNPrefs(void);
 BOOL HTPNFlag(NSString *key);
 void HTPNSetFlag(NSString *key, BOOL on);
+void HTPNSetValue(NSString *key, id value); // ghi cả cho app Cài đặt
+void HTPNPullShared(void); // nhận thay đổi từ app Cài đặt
+BOOL HTPNSharedReadable(void);
+NSInteger HTPNPerRow(void);
 UIWindow *HTPNWindow(void);
 UIViewController *HTPNTop(void);
 void HTPNToast(NSString *text, NSString *button, void (^action)(void));
@@ -23,6 +27,7 @@ NSTimeInterval HTPNSinceTouch(void);
 void HTPNWebInstallHooks(void);
 WKWebView *HTPNActiveWebView(void);
 void HTPNOpenInput(NSString *input);
+void HTPNTranslate(void);
 NSArray<NSDictionary *> *HTPNMediaFor(WKWebView *web);
 NSInteger HTPNBlockedCount(WKWebView *web, NSString *kind); // kind nil = tổng
 void HTPNVideoScript(WKWebView *web, NSString *js);
@@ -38,6 +43,15 @@ WKWebView *HTPNTabWebView(id tab);
 BOOL HTPNSelectTab(id tab);
 BOOL HTPNCloseTab(id tab);
 void HTPNNewTab(void);
+void HTPNReopenTab(void);
+void HTPNStepTab(NSInteger step);
+BOOL HTPNIsPrivate(void);
+BOOL HTPNNativeTabsOpen(void);
+/// Chạy lần lượt các lệnh của BrowserController tới khi `worked` đúng.
+void HTPNBrowser(NSArray<NSString *> *commands, BOOL (^worked)(void), NSString *fail);
+int HTPNBrowserFlag(NSString *name); // -1: không có
+void HTPNHideNativeBars(BOOL hide);
+void HTPNInstallLayoutHooks(void);
 BOOL HTPNLoadInActiveTab(NSURL *url);
 NSString *HTPNDiagnostics(void);
 void HTPNShowNativeDownloads(void);
@@ -67,6 +81,8 @@ NSData *HTPNExport(NSString *path, NSString *folder);
 // Dock.m
 void HTPNDockAttach(void);
 void HTPNDockReload(void);
+/// Chiều cao phần đáy trang đang bị thanh che, 0 khi thanh ẩn.
+CGFloat HTPNDockHeight(void);
 
 #ifdef __cplusplus
 }

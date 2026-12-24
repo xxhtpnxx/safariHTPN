@@ -155,6 +155,46 @@ BOOL HTPNLoadInActiveTab(NSURL *url) {
         || Call(Find(@"BrowserController"), @[@"loadURLInNewTab:inBackground:"], url);
 }
 
+static int Flag(id obj, NSString *name) {
+    SEL s = NSSelectorFromString(name);
+    if (![obj respondsToSelector:s]) return -1;
+    NSMethodSignature *sig = [obj methodSignatureForSelector:s];
+    if (sig.numberOfArguments != 2 || !strchr("Bc", sig.methodReturnType[0])) return -1;
+    return ((BOOL (*)(id, SEL))[obj methodForSelector:s])(obj, s) ? 1 : 0;
+}
+
+int HTPNBrowserFlag(NSString *name) { return Flag(Find(@"BrowserController"), name); }
+BOOL HTPNIsPrivate(void) { return HTPNBrowserFlag(@"isPrivateBrowsingEnabled") == 1; }
+BOOL HTPNNativeTabsOpen(void) { return Flag(FindController(), @"isShowingTabView") == 1; }
+
+static void TryBrowser(NSArray<NSString *> *names, NSUInteger i, BOOL (^worked)(void), NSString *fail) {
+    while (i < names.count && !Call(Find(@"BrowserController"), @[names[i]], nil)) i++;
+    if (i >= names.count) { HTPNToast(fail, nil, nil); return; }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 9 * NSEC_PER_SEC / 10), dispatch_get_main_queue(), ^{
+        HTPNDockReload();
+        if (worked && !worked()) TryBrowser(names, i + 1, worked, fail);
+    });
+}
+void HTPNBrowser(NSArray<NSString *> *commands, BOOL (^worked)(void), NSString *fail) { TryBrowser(commands, 0, worked, fail); }
+
+void HTPNReopenTab(void) {
+    NSUInteger count = HTPNTabs().count;
+    id active = HTPNActiveTab();
+    HTPNBrowser(@[@"reopenLastClosedTabPressed"], ^BOOL{ return HTPNTabs().count > count || HTPNActiveTab() != active; }, @"Không có tab nào vừa đóng");
+}
+
+void HTPNStepTab(NSInteger step) {
+    NSArray *tabs = HTPNTabs();
+    id active = HTPNActiveTab();
+    NSUInteger i = active ? [tabs indexOfObjectIdenticalTo:active] : NSNotFound;
+    if (i == NSNotFound) return;
+    NSInteger to = (NSInteger)i + step;
+    if (to < 0 || to >= (NSInteger)tabs.count) return;
+    [[UISelectionFeedbackGenerator new] selectionChanged];
+    HTPNSelectTab(tabs[to]);
+    HTPNDockReload();
+}
+
 /// Nút tải gốc của Safari đang có trên màn hình, nếu có.
 static UIControl *NativeDownloadControl(UIView *v) {
     if ([v isKindOfClass:WKWebView.class] || [NSStringFromClass(v.class) hasPrefix:@"HTPN"]) return nil;
@@ -202,7 +242,7 @@ static void Bars(UIView *v, UIWindow *w, NSMutableString *out, int depth) {
     }
     NSString *n = NSStringFromClass(v.class);
     if ([n hasPrefix:@"HTPN"]) return;
-    if ([n rangeOfString:@"Bar|Capsule|Backdrop|Download" options:NSRegularExpressionSearch].length)
+    if ([n rangeOfString:@"[Bb]ar|Capsule|Backdrop|Download" options:NSRegularExpressionSearch].length)
         [out appendFormat:@"%@ %@ a=%.1f%@\n", n, NSStringFromCGRect([v convertRect:v.bounds toView:w]), v.alpha, v.hidden ? @" hidden" : @""];
     for (UIView *c in v.subviews) Bars(c, w, out, depth + 1);
 }
@@ -210,9 +250,14 @@ static void Bars(UIView *v, UIWindow *w, NSMutableString *out, int depth) {
 NSString *HTPNDiagnostics(void) {
     struct utsname u;
     uname(&u);
-    NSMutableString *s = [NSMutableString stringWithFormat:@"SafariHTPN 0.3.0\niOS %@ (%s)\nroot: %@\nTabController: %@\nso tab: %lu\n",
+    NSMutableString *s = [NSMutableString stringWithFormat:@"SafariHTPN 0.4.0\niOS %@ (%s)\nroot: %@\nTabController: %@\nso tab: %lu\n",
         UIDevice.currentDevice.systemVersion, u.machine, NSStringFromClass(HTPNWindow().rootViewController.class),
         FindController() ? @"tim thay" : @"KHONG thay", (unsigned long)HTPNTabs().count];
+    [s appendFormat:@"cai dat chung: %@\nthanh cao: %.0f\n", HTPNSharedReadable() ? @"doc duoc" : @"KHONG doc duoc", HTPNDockHeight()];
+    for (NSString *n in @[@"obscuredScrollViewInsetsForTabDocumentView:unobscuredSafeAreaInsets:", @"scrollIndicatorInsetsForTabDocumentView:", @"scrollViewContentInsetAdjustmentsForTabDocumentView:", @"maximumHeightObscuredByBottomToolbar"]) {
+        Method m = class_getInstanceMethod(NSClassFromString(@"BrowserRootViewController"), NSSelectorFromString(n));
+        [s appendFormat:@"%@ %s\n", n, m ? method_getTypeEncoding(m) : "-"];
+    }
     [s appendString:@"\n== Cac thanh\n"];
     if (HTPNWindow()) Bars(HTPNWindow(), HTPNWindow(), s, 0);
     id tab = HTPNActiveTab();

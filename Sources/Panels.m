@@ -496,7 +496,7 @@ void HTPNShowTabs(void) { Present([[HTPNTabGrid alloc] initWithCollectionViewLay
     _name = [UILabel new];
     _name.font = [UIFont systemFontOfSize:12];
     _name.adjustsFontSizeToFitWidth = YES;
-    _name.minimumScaleFactor = 0.8;
+    _name.minimumScaleFactor = 0.7;
     _name.textColor = HTPNColor(@"ink");
     _name.textAlignment = NSTextAlignmentCenter;
     _mark = [UIImageView new];
@@ -532,11 +532,15 @@ void HTPNShowTabs(void) { Present([[HTPNTabGrid alloc] initWithCollectionViewLay
     _groups = @[a, b, rest];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Cài đặt" style:UIBarButtonItemStylePlain target:self action:@selector(settings)];
 }
+- (void)viewWillAppear:(BOOL)animated { // số nút mỗi hàng có thể vừa đổi trong Cài đặt
+    [super viewWillAppear:animated];
+    [self commit];
+}
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     UICollectionViewFlowLayout *l = (id)self.collectionViewLayout;
     l.minimumInteritemSpacing = 6;
-    CGFloat w = floor((self.collectionView.bounds.size.width - 28 - 24) / 5);
+    CGFloat w = floor((self.collectionView.bounds.size.width - 28 - 6 * (HTPNPerRow() - 1)) / HTPNPerRow());
     if (w > 0 && l.itemSize.width != w) { l.itemSize = CGSizeMake(w, 60); l.headerReferenceSize = CGSizeMake(100, 34); }
 }
 - (void)settings {
@@ -544,13 +548,24 @@ void HTPNShowTabs(void) { Present([[HTPNTabGrid alloc] initWithCollectionViewLay
     __weak HTPNList *weakList = list;
     list.build = ^NSArray *{
         NSMutableArray *rows = [NSMutableArray new];
-        for (NSArray *r in @[@[@"Thanh địa chỉ trong dock", @"address"], @[@"Chỉ hiện icon", @"iconsOnly"], @[@"Dải tab", @"strip"], @[@"Ẩn thanh công cụ gốc", @"hideNative"]]) {
+        for (NSArray *r in @[@[@"Thanh địa chỉ trong dock", @"address"], @[@"Chỉ hiện icon", @"iconsOnly"], @[@"Dải tab", @"strip"]]) {
             HTPNLine *l = [HTPNLine title:r[0] detail:nil symbol:nil];
             NSString *key = r[1];
             l.on = @(HTPNFlag(key));
             l.toggle = ^(BOOL on) { HTPNSetFlag(key, on); HTPNDockReload(); };
             [rows addObject:l];
         }
+        HTPNLine *per = [HTPNLine title:@"Số nút mỗi hàng" detail:@(HTPNPerRow()).stringValue symbol:nil];
+        per.tap = ^(UIView *s) {
+            Choose(s, @"Số nút mỗi hàng", @[@"5", @"6", @"7", @"8"], ^(NSUInteger i) { HTPNSetValue(@"perRow", @(i + 5)); HTPNDockReload(); [weakList reload]; });
+        };
+        [rows addObject:per];
+        NSArray *codes = @[@"vi", @"en", @"zh-CN", @"zh-TW", @"ja", @"ko", @"fr"];
+        NSArray *names = @[@"Tiếng Việt", @"Tiếng Anh", @"Tiếng Trung giản thể", @"Tiếng Trung phồn thể", @"Tiếng Nhật", @"Tiếng Hàn", @"Tiếng Pháp"];
+        NSUInteger now = [codes indexOfObject:[HTPNPrefs() stringForKey:@"translateTo"] ?: @"vi"];
+        HTPNLine *lang = [HTPNLine title:@"Dịch trang sang" detail:now == NSNotFound ? nil : names[now] symbol:nil];
+        lang.tap = ^(UIView *s) { Choose(s, @"Dịch trang sang", names, ^(NSUInteger i) { HTPNSetValue(@"translateTo", codes[i]); [weakList reload]; }); };
+        [rows addObject:lang];
         HTPNLine *d = [HTPNLine title:@"Copy chẩn đoán" detail:@"Phiên bản iOS và tên method của Safari, không có lịch sử duyệt web" symbol:nil];
         d.tap = ^(UIView *s) { UIPasteboard.generalPasteboard.string = HTPNDiagnostics(); HTPNToast(@"Đã copy chẩn đoán", nil, nil); };
         NSString *folder = HTPNFolderName();
@@ -567,8 +582,8 @@ void HTPNShowTabs(void) { Present([[HTPNTabGrid alloc] initWithCollectionViewLay
     [self.navigationController pushViewController:list animated:YES];
 }
 - (void)commit {
-    // Hàng quá 5 nút thì nút cuối về lại danh sách bên dưới.
-    for (int i = 0; i < 2; i++) while (_groups[i].count > 5) {
+    // Hàng quá số nút cho phép thì nút cuối về lại danh sách bên dưới.
+    for (int i = 0; i < 2; i++) while ((NSInteger)_groups[i].count > HTPNPerRow()) {
         [_groups[2] insertObject:_groups[i].lastObject atIndex:0];
         [_groups[i] removeLastObject];
     }
@@ -596,7 +611,7 @@ void HTPNShowTabs(void) { Present([[HTPNTabGrid alloc] initWithCollectionViewLay
         l.textColor = HTPNColor(@"ink");
         [h addSubview:l];
     }
-    l.text = p.section == 2 ? @"Chạm hoặc giữ và kéo lên để thêm" : [NSString stringWithFormat:@"Hàng %ld: %lu/5", (long)p.section + 1, (unsigned long)_groups[p.section].count];
+    l.text = p.section == 2 ? @"Chạm hoặc giữ và kéo lên để thêm" : [NSString stringWithFormat:@"Hàng %ld: %lu/%ld", (long)p.section + 1, (unsigned long)_groups[p.section].count, (long)HTPNPerRow()];
     return h;
 }
 - (BOOL)collectionView:(UICollectionView *)v canMoveItemAtIndexPath:(NSIndexPath *)p { return YES; }
@@ -610,8 +625,8 @@ void HTPNShowTabs(void) { Present([[HTPNTabGrid alloc] initWithCollectionViewLay
     NSString *a = _groups[p.section][p.item];
     NSInteger to = 2;
     if (p.section == 2) {
-        to = _groups[0].count < 5 ? 0 : _groups[1].count < 5 ? 1 : -1;
-        if (to < 0) { HTPNToast(@"Hai hàng đã đủ 10 nút, bỏ bớt một nút trước", nil, nil); return; }
+        to = (NSInteger)_groups[0].count < HTPNPerRow() ? 0 : (NSInteger)_groups[1].count < HTPNPerRow() ? 1 : -1;
+        if (to < 0) { HTPNToast(@"Hai hàng đã đầy, bỏ bớt một nút trước", nil, nil); return; }
     }
     [_groups[p.section] removeObjectAtIndex:p.item];
     if (to == 2) [_groups[2] insertObject:a atIndex:0]; else [_groups[to] addObject:a];

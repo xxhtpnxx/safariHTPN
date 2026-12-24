@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Mở lại Safari để thấy thay đổi. Muốn đổi vị trí nút thì giữ lên thanh trong Safari.</string>
+			<key>label</key>
+			<string>Thanh dưới</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>key</key>
+			<string>dock</string>
+			<key>label</key>
+			<string>Bật thanh SafariHTPN</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>key</key>
+			<string>address</string>
+			<key>label</key>
+			<string>Thanh địa chỉ</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>key</key>
+			<string>strip</string>
+			<key>label</key>
+			<string>Dải tab</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>key</key>
+			<string>iconsOnly</string>
+			<key>label</key>
+			<string>Chỉ hiện icon</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<integer>7</integer>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>perRow</string>
+			<key>label</key>
+			<string>Số nút mỗi hàng</string>
+			<key>validTitles</key>
+			<array>
+				<string>5</string>
+				<string>6</string>
+				<string>7</string>
+				<string>8</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>5</integer>
+				<integer>6</integer>
+				<integer>7</integer>
+				<integer>8</integer>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Chặn phiền</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>key</key>
+			<string>blockApp</string>
+			<key>label</key>
+			<string>Popup “Mở trong app”</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>key</key>
+			<string>blockRedirect</string>
+			<key>label</key>
+			<string>Tự chuyển hướng</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>key</key>
+			<string>blockCookie</string>
+			<key>label</key>
+			<string>Banner cookie</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Nút Dịch mở trang qua Google Dịch, nên địa chỉ và nội dung công khai của trang được gửi cho Google.</string>
+			<key>label</key>
+			<string>Dịch trang</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<string>vi</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>translateTo</string>
+			<key>label</key>
+			<string>Dịch sang</string>
+			<key>validTitles</key>
+			<array>
+				<string>Tiếng Việt</string>
+				<string>Tiếng Anh</string>
+				<string>Tiếng Trung giản thể</string>
+				<string>Tiếng Trung phồn thể</string>
+				<string>Tiếng Nhật</string>
+				<string>Tiếng Hàn</string>
+				<string>Tiếng Pháp</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<string>vi</string>
+				<string>en</string>
+				<string>zh-CN</string>
+				<string>zh-TW</string>
+				<string>ja</string>
+				<string>ko</string>
+				<string>fr</string>
+			</array>
+		</dict>
+	</array>
+	<key>title</key>
+	<string>SafariHTPN</string>
+</dict>
+</plist>
