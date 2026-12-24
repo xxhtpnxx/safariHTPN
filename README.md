@@ -14,8 +14,9 @@ Tự build khi đã có Theos: `make package`.
 ## Dùng
 
 - Giữ lên thanh dưới để mở phần tùy chỉnh nút và cài đặt.
-- Vuốt ngang trên ô địa chỉ để đổi tab, vuốt lên để mở lưới tab, giữ nút **+** để mở lại tab vừa đóng.
+- Vuốt ngang trên ô địa chỉ để đổi tab, vuốt lên để mở lưới tab, giữ nút **+** hoặc **Tab mới** để mở lại tab vừa đóng.
 - Cài đặt có trong app **Cài đặt > SafariHTPN** và trong Safari.
+- Từ 2 tab trở lên thì có dải tab phía trên.
 - Cuộn xuống thì thanh thu nhỏ, cuộn lên thì mở lại.
 - Safari sập 3 lần liên tiếp ngay sau khi mở thì lần mở sau tweak tự tắt.
 

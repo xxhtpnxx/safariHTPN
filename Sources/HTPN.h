@@ -83,6 +83,7 @@ void HTPNDockAttach(void);
 void HTPNDockReload(void);
 /// Chiều cao phần đáy trang đang bị thanh che, 0 khi thanh ẩn.
 CGFloat HTPNDockHeight(void);
+CGFloat HTPNTopHeight(void); // dải tab phía trên, không tính thanh trạng thái
 
 #ifdef __cplusplus
 }

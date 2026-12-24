@@ -55,6 +55,7 @@ static BOOL Types(Class c, SEL s, const char *ret, NSArray<NSString *> *args) {
 static UIEdgeInsets Fix(UIEdgeInsets i) {
     CGFloat h = HTPNDockHeight();
     if (h > 0) i.bottom = h;
+    i.top += HTPNTopHeight();
     return i;
 }
 
@@ -79,6 +80,7 @@ void HTPNInstallLayoutHooks(void) {
                 UIEdgeInsets i = ((UIEdgeInsets (*)(id, SEL, id))original)(self, indicator, view);
                 CGFloat h = HTPNDockHeight();
                 if (h > 0) i.bottom = MAX(0, h - ((UIViewController *)self).viewIfLoaded.safeAreaInsets.bottom);
+                i.top += HTPNTopHeight();
                 return i;
             };
         });

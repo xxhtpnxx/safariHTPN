@@ -28,13 +28,13 @@ NSString *HTPNActionTitle(NSString *a) { return Entry(a)[1]; }
 NSString *HTPNActionSymbol(NSString *a) { return Entry(a)[2]; }
 
 NSArray<NSString *> *HTPNRow(NSInteger row) {
-    NSArray *first = @[@"back", @"forward", @"share", @"tabs", @"reopen", @"private", @"reader"];
+    NSArray *first = @[@"back", @"forward", @"share", @"tabs", @"new", @"private", @"reader"];
     NSArray *second = @[@"block", @"media", @"downloads", @"nativeDownloads", @"history", @"bookmarks", @"translate"];
     NSArray *a = [HTPNPrefs() stringArrayForKey:@"row1"], *b = [HTPNPrefs() stringArrayForKey:@"row2"];
     if (a && b && ![HTPNPrefs() boolForKey:@"rows04"]) {
         // Đã tự xếp nút ở bản cũ: giữ nguyên, chỉ thêm nút mới vào chỗ trống.
         NSMutableArray *x = [a mutableCopy], *y = [b mutableCopy];
-        for (NSString *n in @[@"reopen", @"private", @"reader", @"history", @"bookmarks", @"translate"]) {
+        for (NSString *n in @[@"new", @"private", @"reader", @"history", @"bookmarks", @"translate"]) {
             if ([x containsObject:n] || [y containsObject:n]) continue;
             if (x.count < 7) [x addObject:n]; else if (y.count < 7) [y addObject:n];
         }

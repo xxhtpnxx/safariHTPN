@@ -39,9 +39,9 @@
 }
 - (void)setSmall:(BOOL)s {
     _small = s;
-    UIImageSymbolConfiguration *c = [UIImageSymbolConfiguration configurationWithPointSize:s ? 16 : 19 weight:UIImageSymbolWeightRegular];
+    UIImageSymbolConfiguration *c = [UIImageSymbolConfiguration configurationWithPointSize:s ? 15 : 18 weight:UIImageSymbolWeightRegular];
     _icon.image = [UIImage systemImageNamed:HTPNActionSymbol(_action) withConfiguration:c] ?: [UIImage systemImageNamed:@"circle" withConfiguration:c];
-    _label.font = [UIFont systemFontOfSize:s ? 10 : 12];
+    _label.font = [UIFont systemFontOfSize:s ? 9 : 11];
 }
 - (void)setLit:(BOOL)on { // chức năng đang bật
     if (_lit == on) return;
@@ -62,10 +62,10 @@
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat w = self.bounds.size.width;
-    _icon.frame = _iconOnly ? self.bounds : _small ? CGRectMake(0, 3, w, 22) : CGRectMake(0, 4, w, 26);
-    _label.frame = _small ? CGRectMake(1, 26, w - 2, 13) : CGRectMake(2, 31, w - 4, 15);
+    _icon.frame = _iconOnly ? self.bounds : _small ? CGRectMake(0, 2, w, 19) : CGRectMake(0, 3, w, 24);
+    _label.frame = _small ? CGRectMake(1, 21, w - 2, 12) : CGRectMake(2, 28, w - 4, 14);
     _label.hidden = _iconOnly;
-    _badge.frame = CGRectMake(w / 2 + 6, 2, MAX(16, [_badge sizeThatFits:CGSizeMake(60, 16)].width + 8), 16);
+    _badge.frame = CGRectMake(w / 2 + 5, 0, MAX(16, [_badge sizeThatFits:CGSizeMake(60, 16)].width + 8), 16);
 }
 @end
 
@@ -84,15 +84,15 @@
     unsigned c = host.length ? colors[hash % 8] : 0x5A6672;
     _tile = [UILabel new];
     _tile.text = host.length ? [host substringToIndex:1].uppercaseString : @"+";
-    _tile.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
+    _tile.font = [UIFont systemFontOfSize:10 weight:UIFontWeightBold];
     _tile.textAlignment = NSTextAlignmentCenter;
     _tile.textColor = UIColor.whiteColor;
     _tile.backgroundColor = [UIColor colorWithRed:((c >> 16) & 255) / 255.0 green:((c >> 8) & 255) / 255.0 blue:(c & 255) / 255.0 alpha:1];
-    _tile.layer.cornerRadius = 6;
+    _tile.layer.cornerRadius = 5;
     _tile.clipsToBounds = YES;
     _title = [UILabel new];
     _title.text = title;
-    _title.font = [UIFont systemFontOfSize:13 weight:on ? UIFontWeightSemibold : UIFontWeightRegular];
+    _title.font = [UIFont systemFontOfSize:12 weight:on ? UIFontWeightSemibold : UIFontWeightRegular];
     _title.textColor = HTPNColor(on ? @"ink" : @"mut");
     _line = [UIView new];
     _line.backgroundColor = HTPNColor(@"mut");
@@ -101,7 +101,7 @@
     for (UIView *v in @[_tile, _title, _line]) [self addSubview:v];
     if (on) {
         self.backgroundColor = HTPNColor(@"bg");
-        self.layer.cornerRadius = 10;
+        self.layer.cornerRadius = 8;
         self.layer.shadowOpacity = 0.18;
         self.layer.shadowRadius = 2;
         self.layer.shadowOffset = CGSizeMake(0, 1);
@@ -122,11 +122,16 @@
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat w = self.bounds.size.width, h = self.bounds.size.height, end = _close ? 32 : 6;
-    _tile.frame = CGRectMake(8, (h - 20) / 2, 20, 20);
-    _title.frame = CGRectMake(34, 0, MAX(0, w - 34 - end), h);
+    _tile.frame = CGRectMake(7, (h - 16) / 2, 16, 16);
+    _title.frame = CGRectMake(28, 0, MAX(0, w - 28 - end), h);
     _close.frame = CGRectMake(w - 34, 0, 34, h);
-    _line.frame = CGRectMake(0, 9, 1, h - 18);
+    _line.frame = CGRectMake(0, 6, 1, h - 12);
 }
+@end
+
+@interface HTPNTopBar : UIView // nền dải tab, phủ cả vùng thanh trạng thái
+@end
+@implementation HTPNTopBar
 @end
 
 @interface HTPNDock : UIView
@@ -135,18 +140,19 @@
 @property (nonatomic, strong) UIButton *address, *reload, *plus;
 @property (nonatomic, weak) id shownTab;
 @property (nonatomic, strong) UIView *edge;
+@property (nonatomic, strong) HTPNTopBar *top;
 @property (nonatomic, strong) NSMutableArray<HTPNKey *> *keys;
 @property (nonatomic, strong) NSArray *rows, *tabs;
 @property (nonatomic, copy) NSString *stripState;
 @property (nonatomic) BOOL collapsed;
-@property (nonatomic) CGFloat keyboard, toldHeight;
+@property (nonatomic) CGFloat keyboard, toldHeight, toldTop;
 @property (nonatomic, strong) NSTimer *timer;
 @end
 
 static __weak HTPNDock *dock;
-static const CGFloat kPad = 8, kGap = 4, kAddress = 42, kStrip = 40, kPlus = 44, kMini = 32;
+static const CGFloat kPad = 5, kGap = 3, kAddress = 34, kStrip = 30, kPlus = 40, kMini = 22, kSide = 8;
 static BOOL Small(void) { return HTPNPerRow() > 5; }
-static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 38 : 44) : (Small() ? 42 : 50); }
+static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 32 : 40) : (Small() ? 35 : 46); }
 
 @implementation HTPNDock
 
@@ -162,10 +168,10 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 38 :
     _strip = [UIScrollView new];
     _strip.showsHorizontalScrollIndicator = NO;
     _strip.clipsToBounds = YES;
-    _strip.layer.cornerRadius = 10;
+    _strip.layer.cornerRadius = 8;
     _tray = [UIView new];
     _tray.backgroundColor = HTPNColor(@"key");
-    _tray.layer.cornerRadius = 13;
+    _tray.layer.cornerRadius = 11;
     _plus = [UIButton buttonWithType:UIButtonTypeSystem];
     [_plus setImage:[UIImage systemImageNamed:@"plus" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightMedium]] forState:UIControlStateNormal];
     _plus.tintColor = HTPNColor(@"accent");
@@ -175,10 +181,13 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 38 :
     _plus.accessibilityHint = @"Giữ để mở lại tab vừa đóng";
     [_tray addSubview:_strip];
     [_tray addSubview:_plus];
-    [self addSubview:_tray];
+    _top = [HTPNTopBar new];
+    _top.backgroundColor = HTPNColor(@"bar");
+    _top.hidden = YES;
+    [_top addSubview:_tray];
 
     _address = [UIButton buttonWithType:UIButtonTypeSystem];
-    _address.layer.cornerRadius = 12;
+    _address.layer.cornerRadius = 10;
     _address.tintColor = HTPNColor(@"ink");
     _address.titleLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
     [_address addTarget:self action:@selector(tapAddress) forControlEvents:UIControlEventTouchUpInside];
@@ -197,11 +206,17 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 38 :
     [_reload addTarget:self action:@selector(tapReload) forControlEvents:UIControlEventTouchUpInside];
     [self addSubview:_reload];
 
+    // Giữ nút + hoặc nút Tab mới có việc riêng, không mở phần tùy chỉnh.
     UILongPressGestureRecognizer *hold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(hold:)];
     [self addGestureRecognizer:hold];
     NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
     [nc addObserver:self selector:@selector(keyboard:) name:UIKeyboardWillChangeFrameNotification object:nil];
     return self;
+}
+
+- (void)didMoveToSuperview {
+    [super didMoveToSuperview];
+    if (self.superview) [self.superview insertSubview:_top belowSubview:self]; else [_top removeFromSuperview];
 }
 
 - (void)didMoveToWindow {
@@ -213,7 +228,12 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 38 :
     _timer = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *t) { [weakSelf refresh]; }];
 }
 
-- (void)hold:(UIGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan) HTPNShowCustomize(); }
+- (void)hold:(UIGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    for (HTPNKey *k in _keys)
+        if ([k.action isEqual:@"new"] && !_collapsed && CGRectContainsPoint(k.frame, [g locationInView:self])) { HTPNReopenTab(); return; }
+    HTPNShowCustomize();
+}
 - (void)tapReload { HTPNRun(@"refresh"); }
 - (void)tapKey:(HTPNKey *)k {
     [[UISelectionFeedbackGenerator new] selectionChanged];
@@ -254,15 +274,15 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 38 :
     else if (v > 250 || (v > 40 && d > 14)) self.collapsed = NO;
 }
 
-- (BOOL)showsStrip { return !_collapsed && HTPNFlag(@"strip") && _tabs.count > 0; }
+- (BOOL)showsStrip { return !_collapsed && HTPNFlag(@"strip") && _tabs.count > 1; }
 
 - (void)refresh {
     WKWebView *web = HTPNActiveWebView();
     BOOL on = HTPNFlag(@"dock");
     HTPNHideNativeBars(on && !HTPNNativeTabsOpen());
     self.hidden = !on || self.keyboard > 80 || HTPNNativeTabsOpen();
-    if (self.hidden) { [self tellSafari]; return; }
-    if (self.superview.subviews.lastObject != self) [self.superview bringSubviewToFront:self];
+    if (self.hidden) { _top.hidden = YES; [self tellSafari]; return; }
+    if (self.superview.subviews.lastObject != self) { [self.superview bringSubviewToFront:_top]; [self.superview bringSubviewToFront:self]; }
 
     static char key;
     if (web && !objc_getAssociatedObject(web, &key)) {
@@ -340,8 +360,10 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 38 :
 /// Chiều cao đổi thì bảo Safari tính lại lề của trang.
 - (void)tellSafari {
     CGFloat h = HTPNDockHeight();
-    if (h == _toldHeight) return;
+    CGFloat t = HTPNTopHeight();
+    if (h == _toldHeight && t == _toldTop) return;
     _toldHeight = h;
+    _toldTop = t;
     UIView *root = self.superview;
     [root setNeedsLayout];
     for (UIView *v = HTPNActiveWebView(); v && v != root; v = v.superview) [v setNeedsLayout];
@@ -351,15 +373,23 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 38 :
     UIView *w = self.superview;
     if (!w) return;
     CGFloat safe = w.safeAreaInsets.bottom, height;
-    if (_collapsed) height = kMini + MAX(safe - 6, 0);
+    if (_collapsed) height = kMini + MAX(safe - 14, 0);
     else {
         height = kPad;
-        if (self.showsStrip) height += kStrip + kGap + 2;
         if (HTPNFlag(@"address")) height += kAddress + kGap;
         for (NSArray *r in _rows) if (r.count) height += KeyHeight();
-        height += MAX(safe - 8, 4);
+        height += MAX(safe - 12, 3);
     }
     self.frame = CGRectMake(0, w.bounds.size.height - height, w.bounds.size.width, height);
+    _top.hidden = !self.showsStrip;
+    if (!_top.hidden) {
+        CGFloat x = w.safeAreaInsets.left + kSide, wide = w.bounds.size.width - x - w.safeAreaInsets.right - kSide;
+        _top.frame = CGRectMake(0, 0, w.bounds.size.width, w.safeAreaInsets.top + kStrip + 4);
+        _tray.frame = CGRectMake(x, w.safeAreaInsets.top, wide, kStrip);
+        _plus.frame = CGRectMake(wide - kPlus, 0, kPlus, kStrip);
+        CGRect strip = CGRectMake(3, 3, wide - kPlus - 3, kStrip - 6);
+        if (!CGRectEqualToRect(_strip.frame, strip)) { _strip.frame = strip; [self buildStrip]; }
+    }
     [self setNeedsLayout];
     [self tellSafari];
 }
@@ -367,24 +397,16 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 38 :
 - (void)layoutSubviews {
     [super layoutSubviews];
     UIEdgeInsets safe = self.superview.safeAreaInsets;
-    CGFloat left = safe.left + kPad, w = self.bounds.size.width - safe.left - safe.right - kPad * 2, y = kPad;
+    CGFloat left = safe.left + kSide, w = self.bounds.size.width - safe.left - safe.right - kSide * 2, y = kPad;
     _edge.frame = CGRectMake(0, 0, self.bounds.size.width, 1 / UIScreen.mainScreen.scale);
-    _address.titleLabel.font = [UIFont systemFontOfSize:_collapsed ? 13 : 16 weight:UIFontWeightMedium];
+    _address.titleLabel.font = [UIFont systemFontOfSize:_collapsed ? 12 : 15 weight:UIFontWeightMedium];
     _address.backgroundColor = _collapsed ? UIColor.clearColor : HTPNColor(@"key");
     if (_collapsed) {
-        _tray.hidden = _reload.hidden = YES;
+        _reload.hidden = YES;
         _address.hidden = NO;
         _address.frame = CGRectMake(left, 1, w, kMini);
         for (HTPNKey *k in _keys) k.alpha = 0;
         return;
-    }
-    _tray.hidden = !self.showsStrip;
-    if (!_tray.hidden) {
-        _tray.frame = CGRectMake(left, y, w, kStrip);
-        _plus.frame = CGRectMake(w - kPlus, 0, kPlus, kStrip);
-        CGRect strip = CGRectMake(3, 3, w - kPlus - 3, kStrip - 6);
-        if (!CGRectEqualToRect(_strip.frame, strip)) { _strip.frame = strip; [self buildStrip]; }
-        y += kStrip + kGap + 2;
     }
     _address.hidden = _reload.hidden = !HTPNFlag(@"address");
     if (!_address.hidden) {
@@ -437,4 +459,9 @@ void HTPNDockReload(void) {
 CGFloat HTPNDockHeight(void) {
     HTPNDock *d = dock;
     return !d.window || d.hidden ? 0 : d.bounds.size.height;
+}
+
+CGFloat HTPNTopHeight(void) {
+    HTPNDock *d = dock;
+    return !d.window || d.hidden || d.top.hidden ? 0 : kStrip + 4;
 }
