@@ -2,15 +2,15 @@
 
 Tweak cho Safari trên iOS đã jailbreak: thanh gắn liền dưới Safari, 2 hàng, mỗi hàng 5 nút tùy chỉnh, chặn phiền, bắt media và trình tải nhiều luồng.
 
-Đang trong giai đoạn thử nghiệm. Cần iOS 14 trở lên (rootful) hoặc iOS 15 trở lên (rootless).
+Đang trong giai đoạn thử nghiệm. Chỉ hỗ trợ jailbreak rootless, iOS 15 trở lên.
 
 ## Lấy file .deb
 
 1. Mở tab **Actions** trên GitHub, chọn lần chạy mới nhất của **Build deb**.
-2. Tải `SafariHTPN-rootless` (Dopamine, palera1n rootless) hoặc `SafariHTPN-rootful`.
+2. Tải `SafariHTPN-rootless`.
 3. Giải nén, cài file `.deb` bằng Sileo hoặc Filza rồi mở lại Safari.
 
-Tự build khi đã có Theos: `make package THEOS_PACKAGE_SCHEME=rootless`.
+Tự build khi đã có Theos: `make package`.
 
 ## Dùng
 

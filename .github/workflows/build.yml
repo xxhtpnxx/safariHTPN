@@ -9,10 +9,6 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        scheme: [rootless, rootful]
     steps:
       - uses: actions/checkout@v4
       - name: Install tools
@@ -22,11 +18,9 @@ jobs:
           git clone --depth 1 --recursive --shallow-submodules https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
           echo "THEOS=$RUNNER_TEMP/theos" >> "$GITHUB_ENV"
       - name: Build
-        run: |
-          if [ "${{ matrix.scheme }}" = rootless ]; then export THEOS_PACKAGE_SCHEME=rootless; fi
-          gmake package FINALPACKAGE=1
+        run: gmake package FINALPACKAGE=1
       - uses: actions/upload-artifact@v4
         with:
-          name: SafariHTPN-${{ matrix.scheme }}
+          name: SafariHTPN-rootless
           path: packages/*.deb
           if-no-files-found: error

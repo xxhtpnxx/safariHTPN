@@ -6,4 +6,4 @@ Description: Thanh 2 hang tuy chinh, chan phien, bat media va trinh tai cho Safa
 Maintainer: xxhtpnxx
 Author: xxhtpnxx
 Section: Tweaks
-Depends: firmware (>= 14.0), mobilesubstrate
+Depends: firmware (>= 15.0), mobilesubstrate
