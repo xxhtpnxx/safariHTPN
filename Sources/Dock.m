@@ -54,9 +54,71 @@
 }
 @end
 
+@interface HTPNTabKey : UIControl
+@property (nonatomic, strong) UILabel *tile, *title;
+@property (nonatomic, strong) UIButton *close;
+@property (nonatomic, strong) UIView *line; // vạch ngăn bên trái
+@end
+
+@implementation HTPNTabKey
+- (instancetype)initWithTitle:(NSString *)title host:(NSString *)host active:(BOOL)on {
+    if (!(self = [super initWithFrame:CGRectZero])) return nil;
+    static const unsigned colors[] = {0x1F6F8F, 0xB23A48, 0x5B4B9A, 0x2F7D4F, 0xA0520F, 0x2563A8, 0x7A4A24, 0x8A3F7C};
+    unsigned hash = 5381; // cùng một trang luôn ra cùng một màu
+    for (NSUInteger i = 0; i < host.length; i++) hash = hash * 33 + [host characterAtIndex:i];
+    unsigned c = host.length ? colors[hash % 8] : 0x5A6672;
+    _tile = [UILabel new];
+    _tile.text = host.length ? [host substringToIndex:1].uppercaseString : @"+";
+    _tile.font = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
+    _tile.textAlignment = NSTextAlignmentCenter;
+    _tile.textColor = UIColor.whiteColor;
+    _tile.backgroundColor = [UIColor colorWithRed:((c >> 16) & 255) / 255.0 green:((c >> 8) & 255) / 255.0 blue:(c & 255) / 255.0 alpha:1];
+    _tile.layer.cornerRadius = 6;
+    _tile.clipsToBounds = YES;
+    _title = [UILabel new];
+    _title.text = title;
+    _title.font = [UIFont systemFontOfSize:13 weight:on ? UIFontWeightSemibold : UIFontWeightRegular];
+    _title.textColor = HTPNColor(on ? @"ink" : @"mut");
+    _line = [UIView new];
+    _line.backgroundColor = HTPNColor(@"mut");
+    _line.alpha = 0.4;
+    _line.hidden = YES;
+    for (UIView *v in @[_tile, _title, _line]) [self addSubview:v];
+    if (on) {
+        self.backgroundColor = HTPNColor(@"bg");
+        self.layer.cornerRadius = 10;
+        self.layer.shadowOpacity = 0.18;
+        self.layer.shadowRadius = 2;
+        self.layer.shadowOffset = CGSizeMake(0, 1);
+        _close = [UIButton buttonWithType:UIButtonTypeSystem];
+        [_close setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:11 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
+        _close.tintColor = HTPNColor(@"mut");
+        _close.accessibilityLabel = @"Đóng tab";
+        [self addSubview:_close];
+        self.accessibilityElements = @[_title, _close];
+    } else {
+        self.isAccessibilityElement = YES;
+        self.accessibilityTraits = UIAccessibilityTraitButton;
+        self.accessibilityLabel = title;
+    }
+    return self;
+}
+- (void)setHighlighted:(BOOL)h { [super setHighlighted:h]; self.alpha = h ? 0.5 : 1; }
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat w = self.bounds.size.width, h = self.bounds.size.height, end = _close ? 32 : 6;
+    _tile.frame = CGRectMake(8, (h - 20) / 2, 20, 20);
+    _title.frame = CGRectMake(34, 0, MAX(0, w - 34 - end), h);
+    _close.frame = CGRectMake(w - 34, 0, 34, h);
+    _line.frame = CGRectMake(0, 9, 1, h - 18);
+}
+@end
+
 @interface HTPNDock : UIView
 @property (nonatomic, strong) UIScrollView *strip;
-@property (nonatomic, strong) UIButton *address, *reload;
+@property (nonatomic, strong) UIView *tray; // khung bo góc chứa dải tab và nút +
+@property (nonatomic, strong) UIButton *address, *reload, *plus;
+@property (nonatomic, weak) id shownTab;
 @property (nonatomic, strong) UIView *edge;
 @property (nonatomic, strong) NSMutableArray<HTPNKey *> *keys;
 @property (nonatomic, strong) NSArray *rows, *tabs;
@@ -67,7 +129,7 @@
 @end
 
 static __weak HTPNDock *dock;
-static const CGFloat kPad = 8, kGap = 4, kAddress = 42, kStrip = 36, kMini = 32;
+static const CGFloat kPad = 8, kGap = 4, kAddress = 42, kStrip = 40, kPlus = 44, kMini = 32;
 static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
 
 @implementation HTPNDock
@@ -83,8 +145,19 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
 
     _strip = [UIScrollView new];
     _strip.showsHorizontalScrollIndicator = NO;
+    _strip.clipsToBounds = YES;
     _strip.layer.cornerRadius = 10;
-    [self addSubview:_strip];
+    _tray = [UIView new];
+    _tray.backgroundColor = HTPNColor(@"key");
+    _tray.layer.cornerRadius = 13;
+    _plus = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_plus setImage:[UIImage systemImageNamed:@"plus" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightMedium]] forState:UIControlStateNormal];
+    _plus.tintColor = HTPNColor(@"accent");
+    _plus.accessibilityLabel = @"Tab mới";
+    [_plus addTarget:self action:@selector(tapPlus) forControlEvents:UIControlEventTouchUpInside];
+    [_tray addSubview:_strip];
+    [_tray addSubview:_plus];
+    [self addSubview:_tray];
 
     _address = [UIButton buttonWithType:UIButtonTypeSystem];
     _address.layer.cornerRadius = 12;
@@ -126,7 +199,9 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
     if (_collapsed) { self.collapsed = NO; return; }
     HTPNPrompt(@"Tìm hoặc nhập địa chỉ", @"Địa chỉ trang web", HTPNActiveWebView().URL.absoluteString, @"Đi", ^(NSString *v) { HTPNOpenInput(v); });
 }
-- (void)tapTab:(UIButton *)b {
+- (void)tapPlus { HTPNRun(@"new"); }
+- (void)tapClose { HTPNRun(@"close"); HTPNDockReload(); }
+- (void)tapTab:(UIControl *)b {
     if (b.tag < (NSInteger)_tabs.count) { HTPNSelectTab(_tabs[b.tag]); [self refresh]; }
 }
 
@@ -150,7 +225,7 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
     else if (v > 250 || (v > 40 && d > 14)) self.collapsed = NO;
 }
 
-- (BOOL)showsStrip { return !_collapsed && HTPNFlag(@"strip") && _tabs.count > 1; }
+- (BOOL)showsStrip { return !_collapsed && HTPNFlag(@"strip") && _tabs.count > 0; }
 
 - (void)refresh {
     WKWebView *web = HTPNActiveWebView();
@@ -194,36 +269,38 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
 }
 
 - (void)buildStrip {
+    CGFloat room = _strip.bounds.size.width, h = _strip.bounds.size.height;
+    NSUInteger n = _tabs.count;
+    if (room <= 0 || !n) return;
     id active = HTPNActiveTab();
-    NSMutableString *state = [NSMutableString new];
-    for (id t in _tabs) [state appendFormat:@"%p%@%@|", t, t == active ? @"*" : @"", t == active ? HTPNTabTitle(t) : HTPNTabHost(t)];
+    NSMutableString *state = [NSMutableString stringWithFormat:@"%.0f|", room];
+    for (id t in _tabs) [state appendFormat:@"%p%@%@|", t, t == active ? @"*" : @"", HTPNTabTitle(t)];
     if ([state isEqual:_stripState]) return;
     _stripState = state;
     [_strip.subviews makeObjectsPerformSelector:@selector(removeFromSuperview)];
-    CGFloat x = 0;
+    // Ít tab thì giãn cho kín khung, nhiều tab thì giữ cỡ dễ đọc và vuốt ngang.
+    CGFloat small = 92, large = 136, total = small * (n - 1) + large, x = 0;
+    if (total < room) { small *= room / total; large *= room / total; }
     CGRect activeFrame = CGRectZero;
-    for (NSUInteger i = 0; i < _tabs.count; i++) {
+    BOOL previousActive = YES;
+    for (NSUInteger i = 0; i < n; i++) {
         BOOL on = _tabs[i] == active;
-        NSString *title = HTPNTabTitle(_tabs[i]), *host = HTPNTabHost(_tabs[i]);
-        NSString *letter = host.length ? [host substringToIndex:1].uppercaseString : @"•";
-        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-        b.tag = i;
-        [b setTitle:on ? title : letter forState:UIControlStateNormal];
-        b.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
-        b.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-        b.tintColor = on ? HTPNColor(@"onAccent") : HTPNColor(@"ink");
-        b.backgroundColor = on ? HTPNColor(@"accent") : HTPNColor(@"key");
-        b.layer.cornerRadius = 10;
-        b.accessibilityLabel = title;
-        [b addTarget:self action:@selector(tapTab:) forControlEvents:UIControlEventTouchUpInside];
-        CGFloat w = on ? MIN(170, MAX(80, [b sizeThatFits:CGSizeMake(170, kStrip)].width + 24)) : 44;
-        b.frame = CGRectMake(x, 0, w, kStrip);
-        if (on) activeFrame = b.frame;
-        x += w + kGap;
-        [_strip addSubview:b];
+        HTPNTabKey *k = [[HTPNTabKey alloc] initWithTitle:HTPNTabTitle(_tabs[i]) host:HTPNTabHost(_tabs[i]) active:on];
+        k.tag = i;
+        k.line.hidden = on || previousActive;
+        previousActive = on;
+        if (!on) [k addTarget:self action:@selector(tapTab:) forControlEvents:UIControlEventTouchUpInside];
+        [k.close addTarget:self action:@selector(tapClose) forControlEvents:UIControlEventTouchUpInside];
+        k.frame = CGRectMake(x, 0, on ? large : small, h);
+        if (on) activeFrame = k.frame;
+        x = CGRectGetMaxX(k.frame);
+        [_strip addSubview:k];
     }
-    _strip.contentSize = CGSizeMake(MAX(0, x - kGap), kStrip);
-    [_strip scrollRectToVisible:CGRectInset(activeFrame, -50, 0) animated:NO];
+    _strip.contentSize = CGSizeMake(x, h);
+    if (_shownTab != active) { // chỉ tự cuộn khi đổi tab, để không giật lúc đang vuốt
+        _shownTab = active;
+        [_strip scrollRectToVisible:CGRectIntersection(CGRectInset(activeFrame, -46, 0), CGRectMake(0, 0, x, h)) animated:NO];
+    }
 }
 
 - (void)place { // rộng hết màn hình, sát đáy
@@ -233,7 +310,7 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
     if (_collapsed) height = kMini + MAX(safe - 6, 0);
     else {
         height = kPad;
-        if (self.showsStrip) height += kStrip + kGap;
+        if (self.showsStrip) height += kStrip + kGap + 2;
         if (HTPNFlag(@"address")) height += kAddress + kGap;
         for (NSArray *r in _rows) if (r.count) height += KeyHeight();
         height += MAX(safe - 8, 4);
@@ -250,14 +327,20 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? 44 : 50; }
     _address.titleLabel.font = [UIFont systemFontOfSize:_collapsed ? 13 : 16 weight:UIFontWeightMedium];
     _address.backgroundColor = _collapsed ? UIColor.clearColor : HTPNColor(@"key");
     if (_collapsed) {
-        _strip.hidden = _reload.hidden = YES;
+        _tray.hidden = _reload.hidden = YES;
         _address.hidden = NO;
         _address.frame = CGRectMake(left, 1, w, kMini);
         for (HTPNKey *k in _keys) k.alpha = 0;
         return;
     }
-    _strip.hidden = !self.showsStrip;
-    if (!_strip.hidden) { _strip.frame = CGRectMake(left, y, w, kStrip); y += kStrip + kGap; }
+    _tray.hidden = !self.showsStrip;
+    if (!_tray.hidden) {
+        _tray.frame = CGRectMake(left, y, w, kStrip);
+        _plus.frame = CGRectMake(w - kPlus, 0, kPlus, kStrip);
+        CGRect strip = CGRectMake(3, 3, w - kPlus - 3, kStrip - 6);
+        if (!CGRectEqualToRect(_strip.frame, strip)) { _strip.frame = strip; [self buildStrip]; }
+        y += kStrip + kGap + 2;
+    }
     _address.hidden = _reload.hidden = !HTPNFlag(@"address");
     if (!_address.hidden) {
         _address.frame = CGRectMake(left, y, w, kAddress);

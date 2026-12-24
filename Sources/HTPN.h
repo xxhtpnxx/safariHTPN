@@ -37,7 +37,8 @@ NSString *HTPNTabHost(id tab);
 WKWebView *HTPNTabWebView(id tab);
 BOOL HTPNSelectTab(id tab);
 BOOL HTPNCloseTab(id tab);
-BOOL HTPNNewTab(void);
+void HTPNNewTab(void);
+BOOL HTPNLoadInActiveTab(NSURL *url);
 NSString *HTPNDiagnostics(void);
 void HTPNShowNativeDownloads(void);
 

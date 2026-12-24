@@ -92,7 +92,7 @@ static id Find(NSString *name) {
 static id FindController(void) { return Find(@"TabController"); }
 
 NSArray *HTPNTabs(void) {
-    id v = Get(FindController(), @[@"tabs", @"currentTabs", @"tabDocuments", @"currentTabDocuments", @"allTabDocuments"]);
+    id v = Get(FindController(), @[@"currentTabDocuments", @"tabs", @"currentTabs", @"tabDocuments", @"allTabDocuments"]);
     if ([v isKindOfClass:NSOrderedSet.class]) v = [v array];
     return [v isKindOfClass:NSArray.class] ? [v copy] : @[];
 }
@@ -132,11 +132,27 @@ BOOL HTPNCloseTab(id tab) {
     return tab && Call(FindController(), @[@"closeTab:", @"closeTab:animated:", @"closeTabDocument:animated:", @"closeTabDocument:"], tab);
 }
 
-BOOL HTPNNewTab(void) {
-    id c = FindController();
-    id browser = Get(c, @[@"browserController"]);
-    return Call(c, @[@"openNewTab", @"openNewTab:", @"newTab", @"newTab:"], nil)
-        || Call(browser, @[@"openNewTab", @"openNewTab:", @"newTabKeyPressed", @"newTabKeyPressed:"], nil);
+/// Thử từng lệnh, chỉ chuyển sang lệnh sau khi lệnh trước không tạo ra tab nào.
+static void TryNewTab(NSUInteger step, NSUInteger count, id active, BOOL blank) {
+    NSArray *commands = @[@[@"BrowserController", @"openNewTab:"], @[@"BrowserController", @"createNewTab"],
+                          @[@"BrowserController", @"newTabAlternativeKeyPressed"], @[@"TabController", @"insertNewBlankTabDocumentAnimated:"]];
+    while (step < commands.count && !Call(Find(commands[step][0]), @[commands[step][1]], nil)) step++;
+    if (step >= commands.count) {
+        HTPNToast(@"Không mở được tab mới", @"Copy chẩn đoán", ^{ UIPasteboard.generalPasteboard.string = HTPNDiagnostics(); });
+        return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 7 * NSEC_PER_SEC / 10), dispatch_get_main_queue(), ^{
+        if (HTPNTabs().count > count || HTPNActiveTab() != active) { HTPNDockReload(); return; }
+        if (blank) { HTPNToast(@"Bạn đang ở tab trống", nil, nil); return; } // Safari dùng lại tab trống sẵn có
+        TryNewTab(step + 1, count, active, blank);
+    });
+}
+
+void HTPNNewTab(void) { TryNewTab(0, HTPNTabs().count, HTPNActiveTab(), HTPNActiveWebView().URL.host == nil); }
+
+BOOL HTPNLoadInActiveTab(NSURL *url) {
+    return Call(HTPNActiveTab(), @[@"loadURL:userDriven:", @"loadURL:title:deferNavigationWhenNotActive:skipSyncableTabUpdates:"], url)
+        || Call(Find(@"BrowserController"), @[@"loadURLInNewTab:inBackground:"], url);
 }
 
 /// Nút tải gốc của Safari đang có trên màn hình, nếu có.
@@ -154,6 +170,7 @@ static UIControl *NativeDownloadControl(UIView *v) {
 }
 
 void HTPNShowNativeDownloads(void) {
+    if (Call(Find(@"BrowserController"), @[@"presentDownloadsViewController", @"toggleDownloadsKeyPressed"], nil)) return;
     UIWindow *w = HTPNWindow();
     NSRegularExpression *ok = [NSRegularExpression regularExpressionWithPattern:@"^_?(show|present|toggle)Downloads(Popover|View|ViewController|UI|List)?(Animated)?(From\\w*)?:?$" options:0 error:nil];
     for (id obj in @[Find(@"BrowserController") ?: NSNull.null, w.rootViewController ?: NSNull.null]) {
@@ -193,7 +210,7 @@ static void Bars(UIView *v, UIWindow *w, NSMutableString *out, int depth) {
 NSString *HTPNDiagnostics(void) {
     struct utsname u;
     uname(&u);
-    NSMutableString *s = [NSMutableString stringWithFormat:@"SafariHTPN 0.2.0\niOS %@ (%s)\nroot: %@\nTabController: %@\nso tab: %lu\n",
+    NSMutableString *s = [NSMutableString stringWithFormat:@"SafariHTPN 0.3.0\niOS %@ (%s)\nroot: %@\nTabController: %@\nso tab: %lu\n",
         UIDevice.currentDevice.systemVersion, u.machine, NSStringFromClass(HTPNWindow().rootViewController.class),
         FindController() ? @"tim thay" : @"KHONG thay", (unsigned long)HTPNTabs().count];
     [s appendString:@"\n== Cac thanh\n"];

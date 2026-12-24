@@ -54,7 +54,7 @@ static void CloseMany(NSArray *tabs, NSString *empty) {
 void HTPNRun(NSString *a) {
     WKWebView *web = HTPNActiveWebView();
     if ([a isEqual:@"tabs"]) { if (HTPNTabs().count) HTPNShowTabs(); else Unsupported(); return; }
-    if ([a isEqual:@"new"]) { if (!HTPNNewTab()) Unsupported(); return; }
+    if ([a isEqual:@"new"]) { HTPNNewTab(); return; }
     if ([a isEqual:@"block"]) { HTPNShowBlock(); return; }
     if ([a isEqual:@"media"]) { HTPNShowMedia(); return; }
     if ([a isEqual:@"downloads"]) { HTPNShowDownloads(); return; }

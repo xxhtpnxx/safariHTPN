@@ -234,7 +234,11 @@ void HTPNOpenInput(NSString *input) {
         url = c.URL;
     }
     WKWebView *web = HTPNActiveWebView();
-    if (web && url) [web loadRequest:[NSURLRequest requestWithURL:url]];
+    if (!url) { HTPNToast(@"Địa chỉ không hợp lệ", nil, nil); return; }
+    // Tab trống đang hiện trang bắt đầu, phải để Safari tự chuyển sang trang web.
+    if (web.URL.host) [web loadRequest:[NSURLRequest requestWithURL:url]];
+    else if (HTPNLoadInActiveTab(url)) return;
+    else if (web) [web loadRequest:[NSURLRequest requestWithURL:url]];
     else HTPNToast(@"Chưa có trang nào đang mở", nil, nil);
 }
 
