@@ -6,9 +6,8 @@ Tweak cho Safari trên iOS đã jailbreak: thanh gắn liền dưới Safari, 2 
 
 ## Lấy file .deb
 
-1. Mở tab **Actions** trên GitHub, chọn lần chạy mới nhất của **Build deb**.
-2. Tải `SafariHTPN-rootless`.
-3. Giải nén, cài file `.deb` bằng Sileo hoặc Filza rồi mở lại Safari.
+1. Mở nhánh [`builds`](../../tree/builds), tải file `.deb` mới nhất (không nén zip).
+2. Cài bằng Sileo hoặc Filza rồi mở lại Safari.
 
 Tự build khi đã có Theos: `make package`.
 
