@@ -13,6 +13,7 @@ void HTPNSetValue(NSString *key, id value); // ghi cả cho app Cài đặt
 void HTPNPullShared(void); // nhận thay đổi từ app Cài đặt
 BOOL HTPNSharedReadable(void);
 NSInteger HTPNPerRow(void);
+NSInteger HTPNRowCount(void);
 UIWindow *HTPNWindow(void);
 UIViewController *HTPNTop(void);
 void HTPNToast(NSString *text, NSString *button, void (^action)(void));
@@ -27,6 +28,11 @@ NSTimeInterval HTPNSinceTouch(void);
 void HTPNWebInstallHooks(void);
 WKWebView *HTPNActiveWebView(void);
 void HTPNOpenInput(NSString *input);
+NSURL *HTPNURLFromInput(NSString *input); // nil: là từ khóa tìm kiếm
+void HTPNSearch(NSString *words);
+void HTPNZoom(double by);
+void HTPNToggleDark(void);
+BOOL HTPNIsDark(WKWebView *web);
 void HTPNTranslate(void);
 NSArray<NSDictionary *> *HTPNMediaFor(WKWebView *web);
 NSInteger HTPNBlockedCount(WKWebView *web, NSString *kind); // kind nil = tổng
@@ -60,8 +66,8 @@ void HTPNShowNativeDownloads(void);
 NSArray<NSString *> *HTPNAllActions(void);
 NSString *HTPNActionTitle(NSString *action);
 NSString *HTPNActionSymbol(NSString *action);
-NSArray<NSString *> *HTPNRow(NSInteger row);
-void HTPNSetRows(NSArray *first, NSArray *second);
+NSArray<NSArray<NSString *> *> *HTPNRows(void); // 1 đến 3 hàng đang hiện
+void HTPNSetRows(NSArray<NSArray<NSString *> *> *rows);
 void HTPNRun(NSString *action);
 
 // Panels.m
@@ -69,7 +75,12 @@ void HTPNShowBlock(void);
 void HTPNShowMedia(void);
 void HTPNShowDownloads(void);
 void HTPNShowTabs(void);
+void HTPNShowSettings(void);
+
+// Overlay.m
 void HTPNShowCustomize(void);
+void HTPNEditAddress(void);
+BOOL HTPNOverlayOpen(void);
 
 // Folder.m
 NSString *HTPNFolderName(void); // nil: chưa chọn

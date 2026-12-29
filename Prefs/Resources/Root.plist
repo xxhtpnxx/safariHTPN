@@ -56,7 +56,7 @@
 			<key>cell</key>
 			<string>PSLinkListCell</string>
 			<key>default</key>
-			<integer>7</integer>
+			<integer>8</integer>
 			<key>detail</key>
 			<string>PSListItemsController</string>
 			<key>key</key>
@@ -76,6 +76,30 @@
 				<integer>6</integer>
 				<integer>7</integer>
 				<integer>8</integer>
+			</array>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>default</key>
+			<integer>2</integer>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>key</key>
+			<string>rowCount</string>
+			<key>label</key>
+			<string>Số hàng nút</string>
+			<key>validTitles</key>
+			<array>
+				<string>1</string>
+				<string>2</string>
+				<string>3</string>
+			</array>
+			<key>validValues</key>
+			<array>
+				<integer>1</integer>
+				<integer>2</integer>
+				<integer>3</integer>
 			</array>
 		</dict>
 		<dict>
@@ -113,6 +137,24 @@
 			<string>blockCookie</string>
 			<key>label</key>
 			<string>Banner cookie</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Khi bật, chữ bạn gõ trong thanh địa chỉ được gửi cho Google để lấy gợi ý. Không gửi khi duyệt riêng tư.</string>
+			<key>label</key>
+			<string>Tìm kiếm</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>key</key>
+			<string>googleSuggest</string>
+			<key>label</key>
+			<string>Gợi ý từ khóa Google</string>
 		</dict>
 		<dict>
 			<key>cell</key>

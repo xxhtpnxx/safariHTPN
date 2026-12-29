@@ -9,7 +9,7 @@ NSUserDefaults *HTPNPrefs(void) {
     dispatch_once(&once, ^{
         d = [[NSUserDefaults alloc] initWithSuiteName:@"com.xxhtpnxx.safarihtpn"];
         [d registerDefaults:@{
-            @"dock": @YES, @"address": @YES, @"strip": @YES, @"iconsOnly": @NO, @"perRow": @7, @"translateTo": @"vi",
+            @"dock": @YES, @"address": @YES, @"strip": @YES, @"iconsOnly": @NO, @"perRow": @8, @"rowCount": @2, @"googleSuggest": @NO, @"translateTo": @"vi",
             @"blockApp": @YES, @"blockCookie": @YES, @"blockRedirect": @YES,
         }];
     });
@@ -19,6 +19,8 @@ NSUserDefaults *HTPNPrefs(void) {
 BOOL HTPNFlag(NSString *key) { return [HTPNPrefs() boolForKey:key]; }
 void HTPNSetFlag(NSString *key, BOOL on) { HTPNSetValue(key, @(on)); }
 NSInteger HTPNPerRow(void) { return MIN(8, MAX(5, [HTPNPrefs() integerForKey:@"perRow"])); }
+
+NSInteger HTPNRowCount(void) { return MIN(3, MAX(1, [HTPNPrefs() integerForKey:@"rowCount"])); }
 
 // Safari chạy trong sandbox nên không đọc chung cfprefs với app Cài đặt. Hai bên trao đổi
 // qua một tệp trong /var/jb/var/mobile. Không truy cập được thì cài đặt trong Safari vẫn dùng bình thường.
@@ -35,13 +37,13 @@ void HTPNSetValue(NSString *key, id value) {
 void HTPNPullShared(void) {
     NSDictionary *all = [NSDictionary dictionaryWithContentsOfFile:SharedPath()];
     double last = [HTPNPrefs() doubleForKey:@"pulled"], newest = last;
-    NSArray *flags = @[@"dock", @"address", @"strip", @"iconsOnly", @"blockApp", @"blockCookie", @"blockRedirect"];
+    NSArray *flags = @[@"dock", @"address", @"strip", @"iconsOnly", @"blockApp", @"blockCookie", @"blockRedirect", @"googleSuggest", @"perRow", @"rowCount"];
     for (NSString *key in all) {
         NSDictionary *e = [all[key] isKindOfClass:NSDictionary.class] ? all[key] : nil;
         double t = [e[@"t"] isKindOfClass:NSNumber.class] ? [e[@"t"] doubleValue] : 0;
         if (t <= last) continue;
         newest = MAX(newest, t);
-        BOOL number = ([flags containsObject:key] || [key isEqual:@"perRow"]) && [e[@"v"] isKindOfClass:NSNumber.class];
+        BOOL number = [flags containsObject:key] && [e[@"v"] isKindOfClass:NSNumber.class];
         BOOL text = [key isEqual:@"translateTo"] && [e[@"v"] isKindOfClass:NSString.class];
         if (number || text) [HTPNPrefs() setObject:e[@"v"] forKey:key];
     }

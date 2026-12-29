@@ -1,6 +1,6 @@
 # SafariHTPN
 
-Tweak cho Safari trên iOS đã jailbreak: thanh gắn liền dưới Safari, 2 hàng, mỗi hàng 5 đến 8 nút tùy chỉnh, chặn phiền, bắt media và trình tải nhiều luồng.
+Tweak cho Safari trên iOS đã jailbreak: thanh gắn liền dưới Safari, 1 đến 3 hàng, mỗi hàng 5 đến 8 nút tùy chỉnh, chặn phiền, bắt media và trình tải nhiều luồng.
 
 Đang trong giai đoạn thử nghiệm. Chỉ hỗ trợ jailbreak rootless, iOS 15 trở lên.
 
@@ -40,6 +40,7 @@ Tự build khi đã có Theos: `make package`.
 | `Download.m` | Tải nhiều luồng, tải tiếp |
 | `Layout.m` | Ẩn thanh gốc, chừa chỗ cho thanh mới |
 | `Prefs/` | Trang trong app Cài đặt |
+| `Overlay.m` | Nhập địa chỉ trên thanh, chỉnh nút tại chỗ |
 | `Folder.m` | Nơi lưu trong app Tệp |
 | `Actions.m` | Danh sách nút và việc từng nút làm |
 | `Dock.m`, `Panels.m` | Giao diện |

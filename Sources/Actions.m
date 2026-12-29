@@ -13,6 +13,8 @@ static NSArray *Table(void) { // id, tên, SF Symbol
         @[@"desktop", @"Desktop", @"desktopcomputer"], @[@"refresh", @"Tải lại", @"arrow.clockwise"], @[@"paste", @"Dán và tìm", @"doc.on.clipboard"],
         @[@"find", @"Tìm chữ", @"magnifyingglass"], @[@"duplicates", @"Tab trùng", @"square.stack"], @[@"others", @"Tab khác", @"rectangle.stack.badge.minus"],
         @[@"js", @"Chèn JS", @"curlybraces"], @[@"sitedata", @"Xóa dữ liệu", @"trash"], @[@"copy", @"Copy link", @"link"],
+        @[@"bigger", @"Chữ to", @"textformat.size.larger"], @[@"smaller", @"Chữ nhỏ", @"textformat.size.smaller"],
+        @[@"top", @"Lên đầu", @"arrow.up.to.line"], @[@"dark", @"Nền tối", @"moon"],
         @[@"customize", @"Tùy chỉnh", @"slider.horizontal.3"],
     ];
     return t;
@@ -27,31 +29,56 @@ NSArray<NSString *> *HTPNAllActions(void) { return [Table() valueForKey:@"firstO
 NSString *HTPNActionTitle(NSString *a) { return Entry(a)[1]; }
 NSString *HTPNActionSymbol(NSString *a) { return Entry(a)[2]; }
 
-NSArray<NSString *> *HTPNRow(NSInteger row) {
-    NSArray *first = @[@"back", @"forward", @"share", @"tabs", @"new", @"private", @"reader"];
-    NSArray *second = @[@"block", @"media", @"downloads", @"nativeDownloads", @"history", @"bookmarks", @"translate"];
-    NSArray *a = [HTPNPrefs() stringArrayForKey:@"row1"], *b = [HTPNPrefs() stringArrayForKey:@"row2"];
-    if (a && b && ![HTPNPrefs() boolForKey:@"rows04"]) {
-        // Đã tự xếp nút ở bản cũ: giữ nguyên, chỉ thêm nút mới vào chỗ trống.
+/// Đã tự xếp nút ở bản cũ thì giữ nguyên thứ tự, chỉ thêm nút mới vào chỗ trống.
+static void Upgrade(void) {
+    NSUserDefaults *d = HTPNPrefs();
+    if ([d boolForKey:@"rows05"]) return;
+    NSArray *a = [d stringArrayForKey:@"row1"], *b = [d stringArrayForKey:@"row2"];
+    if (a && b) {
         NSMutableArray *x = [a mutableCopy], *y = [b mutableCopy];
-        for (NSString *n in @[@"new", @"private", @"reader", @"history", @"bookmarks", @"translate"]) {
-            if ([x containsObject:n] || [y containsObject:n]) continue;
-            if (x.count < 7) [x addObject:n]; else if (y.count < 7) [y addObject:n];
+        if (![x containsObject:@"close"] && ![y containsObject:@"close"]) {
+            NSUInteger tabs = [x indexOfObject:@"tabs"];
+            [x insertObject:@"close" atIndex:tabs == NSNotFound ? x.count : tabs + 1];
         }
-        [HTPNPrefs() setObject:x forKey:@"row1"];
-        [HTPNPrefs() setObject:y forKey:@"row2"];
-        a = x; b = y;
+        for (NSString *n in @[@"new", @"private", @"reader", @"history", @"bookmarks", @"translate"]) {
+            if ([d boolForKey:@"rows04"] || [x containsObject:n] || [y containsObject:n]) continue;
+            if (x.count < 8) [x addObject:n]; else if (y.count < 8) [y addObject:n];
+        }
+        if (x.count > 8) { // nút cuối xuống hàng 2, hàng 2 đầy thì về bảng Chỉnh nút
+            if (y.count < 8) [y addObject:x.lastObject];
+            [x removeLastObject];
+        }
+        [d setObject:x forKey:@"row1"];
+        [d setObject:y forKey:@"row2"];
+        if ((NSInteger)MAX(x.count, y.count) > HTPNPerRow()) HTPNSetValue(@"perRow", @(MAX(x.count, y.count)));
     }
-    [HTPNPrefs() setBool:YES forKey:@"rows04"];
-    NSArray *saved = row ? (b ?: second) : (a ?: first);
+    [d setBool:YES forKey:@"rows05"];
+}
+
+NSArray<NSArray<NSString *> *> *HTPNRows(void) {
+    Upgrade();
+    NSArray *defaults = @[
+        @[@"back", @"forward", @"share", @"tabs", @"new", @"close", @"private", @"reader"],
+        @[@"block", @"media", @"downloads", @"nativeDownloads", @"history", @"bookmarks", @"translate", @"reopen"],
+        @[@"desktop", @"refresh", @"find", @"copy", @"bigger", @"smaller", @"top", @"dark"],
+    ];
     NSMutableArray *out = [NSMutableArray new];
-    for (NSString *n in saved) if (Entry(n) && (NSInteger)out.count < HTPNPerRow()) [out addObject:n];
+    NSMutableSet *used = [NSMutableSet new]; // mỗi nút chỉ xuất hiện một lần
+    for (NSInteger i = 0; i < HTPNRowCount(); i++) {
+        NSArray *saved = [HTPNPrefs() stringArrayForKey:[NSString stringWithFormat:@"row%ld", (long)i + 1]] ?: defaults[i];
+        NSMutableArray *row = [NSMutableArray new];
+        for (NSString *n in saved) {
+            if (!Entry(n) || [used containsObject:n] || (NSInteger)row.count >= HTPNPerRow()) continue;
+            [used addObject:n];
+            [row addObject:n];
+        }
+        [out addObject:row];
+    }
     return out;
 }
 
-void HTPNSetRows(NSArray *first, NSArray *second) {
-    [HTPNPrefs() setObject:first forKey:@"row1"];
-    [HTPNPrefs() setObject:second forKey:@"row2"];
+void HTPNSetRows(NSArray<NSArray<NSString *> *> *rows) {
+    for (NSUInteger i = 0; i < rows.count; i++) [HTPNPrefs() setObject:[rows[i] copy] forKey:[NSString stringWithFormat:@"row%lu", (unsigned long)i + 1]];
     HTPNDockReload();
 }
 
@@ -121,6 +148,14 @@ void HTPNRun(NSString *a) {
         if (HTPNBrowserFlag(@"isReaderAvailable") == 0 && HTPNBrowserFlag(@"isShowingReader") != 1) { HTPNToast(@"Trang này không có chế độ Reader", nil, nil); return; }
         int was = HTPNBrowserFlag(@"isShowingReader");
         HTPNBrowser(@[@"toggleReaderMode", @"toggleReaderKeyPressed", @"toggleShowingReaderForUserAction"], ^BOOL{ return was < 0 || HTPNBrowserFlag(@"isShowingReader") != was; }, @"Không bật được Reader");
+        return;
+    }
+    if ([a isEqual:@"bigger"]) { HTPNZoom(0.1); return; }
+    if ([a isEqual:@"smaller"]) { HTPNZoom(-0.1); return; }
+    if ([a isEqual:@"dark"]) { HTPNToggleDark(); return; }
+    if ([a isEqual:@"top"]) {
+        UIScrollView *s = web.scrollView;
+        [s setContentOffset:CGPointMake(s.contentOffset.x, -s.adjustedContentInset.top) animated:!UIAccessibilityIsReduceMotionEnabled()];
         return;
     }
     if ([a isEqual:@"back"]) [web goBack];

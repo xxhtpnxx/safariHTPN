@@ -241,7 +241,7 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 32 :
 }
 - (void)tapAddress {
     if (_collapsed) { self.collapsed = NO; return; }
-    HTPNPrompt(@"Tìm hoặc nhập địa chỉ", @"Địa chỉ trang web", HTPNActiveWebView().URL.absoluteString, @"Đi", ^(NSString *v) { HTPNOpenInput(v); });
+    HTPNEditAddress();
 }
 - (void)holdPlus:(UIGestureRecognizer *)g { if (g.state == UIGestureRecognizerStateBegan) HTPNReopenTab(); }
 - (void)swipe:(UISwipeGestureRecognizer *)g {
@@ -280,9 +280,10 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 32 :
     WKWebView *web = HTPNActiveWebView();
     BOOL on = HTPNFlag(@"dock");
     HTPNHideNativeBars(on && !HTPNNativeTabsOpen());
-    self.hidden = !on || self.keyboard > 80 || HTPNNativeTabsOpen();
+    BOOL overlay = HTPNOverlayOpen(); // lớp phủ của tweak nằm trên thanh, trang bên dưới giữ nguyên
+    self.hidden = !on || (self.keyboard > 80 && !overlay) || HTPNNativeTabsOpen();
     if (self.hidden) { _top.hidden = YES; [self tellSafari]; return; }
-    if (self.superview.subviews.lastObject != self) { [self.superview bringSubviewToFront:_top]; [self.superview bringSubviewToFront:self]; }
+    if (!overlay && self.superview.subviews.lastObject != self) { [self.superview bringSubviewToFront:_top]; [self.superview bringSubviewToFront:self]; }
 
     static char key;
     if (web && !objc_getAssociatedObject(web, &key)) {
@@ -295,12 +296,12 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 32 :
     if (![[_address titleForState:UIControlStateNormal] isEqual:host]) [_address setTitle:host forState:UIControlStateNormal];
     _address.accessibilityLabel = [@"Địa chỉ, " stringByAppendingString:host];
 
-    NSArray *rows = @[HTPNRow(0), HTPNRow(1)];
+    NSArray *rows = HTPNRows();
     if (![rows isEqual:_rows]) {
         _rows = rows;
         [_keys makeObjectsPerformSelector:@selector(removeFromSuperview)];
         [_keys removeAllObjects];
-        for (NSInteger r = 0; r < 2; r++) for (NSString *a in rows[r]) {
+        for (NSArray *r in rows) for (NSString *a in r) {
             HTPNKey *k = [[HTPNKey alloc] initWithAction:a];
             [k addTarget:self action:@selector(tapKey:) forControlEvents:UIControlEventTouchUpInside];
             [self addSubview:k];
@@ -313,6 +314,8 @@ static CGFloat KeyHeight(void) { return HTPNFlag(@"iconsOnly") ? (Small() ? 32 :
         if (k.iconOnly != icons) { k.iconOnly = icons; [k setNeedsLayout]; }
         if (k.small != small) { k.small = small; [k setNeedsLayout]; }
         if ([k.action isEqual:@"private"]) k.lit = HTPNIsPrivate();
+        if ([k.action isEqual:@"dark"]) k.lit = HTPNIsDark(web);
+        if ([k.action isEqual:@"desktop"]) k.lit = web.customUserAgent.length > 0;
         if ([k.action isEqual:@"block"]) [k setCount:HTPNBlockedCount(web, nil)];
         else if ([k.action isEqual:@"media"]) [k setCount:HTPNMediaFor(web).count];
         else if ([k.action isEqual:@"downloads"]) [k setCount:HTPNDownloads.shared.activeCount];

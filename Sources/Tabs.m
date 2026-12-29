@@ -250,7 +250,7 @@ static void Bars(UIView *v, UIWindow *w, NSMutableString *out, int depth) {
 NSString *HTPNDiagnostics(void) {
     struct utsname u;
     uname(&u);
-    NSMutableString *s = [NSMutableString stringWithFormat:@"SafariHTPN 0.4.1\niOS %@ (%s)\nroot: %@\nTabController: %@\nso tab: %lu\n",
+    NSMutableString *s = [NSMutableString stringWithFormat:@"SafariHTPN 0.5.0\niOS %@ (%s)\nroot: %@\nTabController: %@\nso tab: %lu\n",
         UIDevice.currentDevice.systemVersion, u.machine, NSStringFromClass(HTPNWindow().rootViewController.class),
         FindController() ? @"tim thay" : @"KHONG thay", (unsigned long)HTPNTabs().count];
     [s appendFormat:@"cai dat chung: %@\nthanh cao: %.0f, tren: %.0f\n", HTPNSharedReadable() ? @"doc duoc" : @"KHONG doc duoc", HTPNDockHeight(), HTPNTopHeight()];

@@ -109,6 +109,8 @@ static NSString *const kScript = @(R"JS(
 
 static WKContentWorld *World(void) { return [WKContentWorld worldWithName:@"SafariHTPN"]; }
 
+static NSString *DarkScript(BOOL on);
+
 @interface HTPNPage : NSObject // trạng thái của trang đang mở trong một web view
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSDictionary *> *media;
 @property (nonatomic, strong) NSMutableArray<NSString *> *order;
@@ -152,6 +154,7 @@ void HTPNSetHostAllowed(NSString *host, BOOL allowed) {
     NSString *type = b[@"t"];
     HTPNPage *page = PageFor(m.webView);
     if ([type isEqual:@"cfg"]) {
+        if (m.frameInfo.isMainFrame && HTPNIsDark(m.webView)) [m.webView evaluateJavaScript:DarkScript(YES) inFrame:nil inContentWorld:World() completionHandler:nil];
         NSString *host = m.webView.URL.host ?: @"";
         reply(@{@"app": @(HTPNFlag(@"blockApp")), @"cookie": @(HTPNFlag(@"blockCookie")), @"allowed": @([HTPNAllowedHosts() containsObject:host])}, nil);
         return;
@@ -221,18 +224,24 @@ WKWebView *HTPNActiveWebView(void) {
     return best;
 }
 
-void HTPNOpenInput(NSString *input) {
+static NSURL *Lenient(NSString *s) { // cho phép dấu tiếng Việt trong đường dẫn
+    NSURL *u = [NSURL URLWithString:s];
+    if (u) return u;
+    NSMutableCharacterSet *ok = [NSMutableCharacterSet characterSetWithRange:NSMakeRange(33, 94)];
+    [ok removeCharactersInString:@"\"<>\\^`{|}"];
+    return [NSURL URLWithString:[s stringByAddingPercentEncodingWithAllowedCharacters:ok]];
+}
+
+NSURL *HTPNURLFromInput(NSString *input) {
     NSString *lower = input.lowercaseString;
-    NSURL *url = nil;
-    if ([lower hasPrefix:@"http://"] || [lower hasPrefix:@"https://"]) url = [NSURL URLWithString:input];
-    else if (![input containsString:@" "] && [input containsString:@"."]) url = [NSURL URLWithString:[@"https://" stringByAppendingString:input]];
-    if (!url) {
-        NSURLComponents *c = [NSURLComponents componentsWithString:@"https://www.google.com/search"];
-        c.queryItems = @[[NSURLQueryItem queryItemWithName:@"q" value:input]];
-        // URLComponents giữ nguyên dấu +, còn máy chủ hiểu + là khoảng trắng.
-        c.percentEncodedQuery = [c.percentEncodedQuery stringByReplacingOccurrencesOfString:@"+" withString:@"%2B"];
-        url = c.URL;
-    }
+    NSRange (^match)(NSString *) = ^NSRange(NSString *p) { return [lower rangeOfString:p options:NSRegularExpressionSearch]; };
+    if (match(@"^https?://[^\\s/]+").length) return Lenient(input);
+    if (match(@"^[^\\s/?#@]+\\.[a-z]{2,}(:[0-9]+)?([/?#].*)?$").length) return Lenient([@"https://" stringByAppendingString:input]);
+    if (match(@"^(localhost|[0-9]{1,3}(\\.[0-9]{1,3}){3})(:[0-9]+)?([/?#].*)?$").length) return Lenient([@"http://" stringByAppendingString:input]);
+    return nil;
+}
+
+static void OpenURL(NSURL *url) {
     WKWebView *web = HTPNActiveWebView();
     if (!url) { HTPNToast(@"Địa chỉ không hợp lệ", nil, nil); return; }
     // Tab trống đang hiện trang bắt đầu, phải để Safari tự chuyển sang trang web.
@@ -240,6 +249,59 @@ void HTPNOpenInput(NSString *input) {
     else if (HTPNLoadInActiveTab(url)) return;
     else if (web) [web loadRequest:[NSURLRequest requestWithURL:url]];
     else HTPNToast(@"Chưa có trang nào đang mở", nil, nil);
+}
+
+void HTPNSearch(NSString *words) {
+    NSURLComponents *c = [NSURLComponents componentsWithString:@"https://www.google.com/search"];
+    c.queryItems = @[[NSURLQueryItem queryItemWithName:@"q" value:words]];
+    // URLComponents giữ nguyên dấu +, còn máy chủ hiểu + là khoảng trắng.
+    c.percentEncodedQuery = [c.percentEncodedQuery stringByReplacingOccurrencesOfString:@"+" withString:@"%2B"];
+    OpenURL(c.URL);
+}
+
+void HTPNOpenInput(NSString *input) {
+    NSURL *url = HTPNURLFromInput(input);
+    if (url) OpenURL(url); else HTPNSearch(input);
+}
+
+// ---- Cỡ chữ, nền tối ----
+
+void HTPNZoom(double by) {
+    WKWebView *web = HTPNActiveWebView();
+    double z = MIN(3, MAX(0.5, round((web.pageZoom + by) * 10) / 10));
+    web.pageZoom = z;
+    HTPNToast([NSString stringWithFormat:@"Cỡ trang %.0f%%", z * 100], nil, nil);
+}
+
+static char kDark;
+BOOL HTPNIsDark(WKWebView *web) {
+    if (!web) return NO;
+    NSNumber *own = objc_getAssociatedObject(web, &kDark); // tab riêng tư chỉ nhớ trong bộ nhớ
+    if (own) return own.boolValue;
+    NSString *host = web.URL.host;
+    return host && [[HTPNPrefs() stringArrayForKey:@"darkHosts"] containsObject:host];
+}
+
+static NSString *DarkScript(BOOL on) {
+    return [NSString stringWithFormat:@"(() => { let s = document.getElementById('safarihtpn-dark'); if (s) s.remove(); if (!%@) return; s = document.createElement('style'); s.id = 'safarihtpn-dark';"
+        "s.textContent = 'html{filter:invert(.92) hue-rotate(180deg)!important;background:#fff!important}img,video,picture,canvas,iframe,embed,object{filter:invert(1) hue-rotate(180deg)!important}picture img{filter:none!important}';"
+        "document.documentElement.appendChild(s); })(); null", on ? @"true" : @"false"];
+}
+
+void HTPNToggleDark(void) {
+    WKWebView *web = HTPNActiveWebView();
+    NSString *host = web.URL.host;
+    if (!host) return;
+    BOOL on = !HTPNIsDark(web);
+    if (HTPNIsPrivate() || !web.configuration.websiteDataStore.isPersistent) objc_setAssociatedObject(web, &kDark, @(on), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    else {
+        NSMutableSet *s = [NSMutableSet setWithArray:[HTPNPrefs() stringArrayForKey:@"darkHosts"] ?: @[]];
+        if (on) [s addObject:host]; else [s removeObject:host];
+        [HTPNPrefs() setObject:s.allObjects forKey:@"darkHosts"];
+    }
+    [web evaluateJavaScript:DarkScript(on) inFrame:nil inContentWorld:World() completionHandler:nil];
+    HTPNToast(on ? @"Đã bật nền tối cho trang này" : @"Đã tắt nền tối", nil, nil);
+    HTPNDockReload();
 }
 
 // ---- Dịch trang ----

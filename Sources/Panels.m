@@ -479,78 +479,17 @@ static UICollectionViewFlowLayout *Layout(void) {
 
 void HTPNShowTabs(void) { Present([[HTPNTabGrid alloc] initWithCollectionViewLayout:Layout()], NO); }
 
-#pragma mark - Tùy chỉnh nút
+#pragma mark - Cài đặt
 
-@interface HTPNPickCell : UICollectionViewCell
-@property (nonatomic, strong) UIImageView *icon, *mark;
-@property (nonatomic, strong) UILabel *name;
-@end
-@implementation HTPNPickCell
-- (instancetype)initWithFrame:(CGRect)f {
-    if (!(self = [super initWithFrame:f])) return nil;
-    self.contentView.backgroundColor = HTPNColor(@"key");
-    self.contentView.layer.cornerRadius = 16;
-    _icon = [UIImageView new];
-    _icon.contentMode = UIViewContentModeCenter;
-    _icon.tintColor = HTPNColor(@"ink");
-    _name = [UILabel new];
-    _name.font = [UIFont systemFontOfSize:12];
-    _name.adjustsFontSizeToFitWidth = YES;
-    _name.minimumScaleFactor = 0.7;
-    _name.textColor = HTPNColor(@"ink");
-    _name.textAlignment = NSTextAlignmentCenter;
-    _mark = [UIImageView new];
-    _mark.tintColor = HTPNColor(@"accent");
-    for (UIView *v in @[_icon, _name, _mark]) [self.contentView addSubview:v];
-    self.isAccessibilityElement = YES;
-    self.accessibilityTraits = UIAccessibilityTraitButton;
-    return self;
-}
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    CGFloat w = self.contentView.bounds.size.width;
-    _icon.frame = CGRectMake(0, 9, w, 24);
-    _name.frame = CGRectMake(3, 37, w - 6, 16);
-    _mark.frame = CGRectMake(w - 17, -3, 20, 20);
-}
-@end
-
-@interface HTPNPicker : UICollectionViewController
-@property (nonatomic, strong) NSArray<NSMutableArray<NSString *> *> *groups; // hàng 1, hàng 2, còn lại
-@end
-@implementation HTPNPicker
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    self.title = @"Tùy chỉnh thanh dưới";
-    self.collectionView.backgroundColor = HTPNColor(@"bg");
-    self.installsStandardGestureForInteractiveMovement = YES;
-    [self.collectionView registerClass:HTPNPickCell.class forCellWithReuseIdentifier:@"p"];
-    [self.collectionView registerClass:UICollectionReusableView.class forSupplementaryViewOfKind:UICollectionElementKindSectionHeader withReuseIdentifier:@"h"];
-    NSMutableArray *a = [HTPNRow(0) mutableCopy], *b = [HTPNRow(1) mutableCopy], *rest = [HTPNAllActions() mutableCopy];
-    [rest removeObjectsInArray:a];
-    [rest removeObjectsInArray:b];
-    _groups = @[a, b, rest];
-    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Cài đặt" style:UIBarButtonItemStylePlain target:self action:@selector(settings)];
-}
-- (void)viewWillAppear:(BOOL)animated { // số nút mỗi hàng có thể vừa đổi trong Cài đặt
-    [super viewWillAppear:animated];
-    [self commit];
-}
-- (void)viewDidLayoutSubviews {
-    [super viewDidLayoutSubviews];
-    UICollectionViewFlowLayout *l = (id)self.collectionViewLayout;
-    l.minimumInteritemSpacing = 6;
-    CGFloat w = floor((self.collectionView.bounds.size.width - 28 - 6 * (HTPNPerRow() - 1)) / HTPNPerRow());
-    if (w > 0 && l.itemSize.width != w) { l.itemSize = CGSizeMake(w, 60); l.headerReferenceSize = CGSizeMake(100, 34); }
-}
-- (void)settings {
+void HTPNShowSettings(void) {
     HTPNList *list = [[HTPNList alloc] initWithTitle:@"Cài đặt"];
     __weak HTPNList *weakList = list;
     list.build = ^NSArray *{
         NSMutableArray *rows = [NSMutableArray new];
-        for (NSArray *r in @[@[@"Thanh địa chỉ trong dock", @"address"], @[@"Chỉ hiện icon", @"iconsOnly"], @[@"Dải tab", @"strip"]]) {
+        for (NSArray *r in @[@[@"Thanh địa chỉ trong dock", @"address"], @[@"Chỉ hiện icon", @"iconsOnly"], @[@"Dải tab", @"strip"], @[@"Gợi ý từ khóa Google", @"googleSuggest"]]) {
             HTPNLine *l = [HTPNLine title:r[0] detail:nil symbol:nil];
             NSString *key = r[1];
+            if ([key isEqual:@"googleSuggest"]) l.detail = @"Chữ đang gõ được gửi cho Google. Tắt khi duyệt riêng tư";
             l.on = @(HTPNFlag(key));
             l.toggle = ^(BOOL on) { HTPNSetFlag(key, on); HTPNDockReload(); };
             [rows addObject:l];
@@ -560,6 +499,11 @@ void HTPNShowTabs(void) { Present([[HTPNTabGrid alloc] initWithCollectionViewLay
             Choose(s, @"Số nút mỗi hàng", @[@"5", @"6", @"7", @"8"], ^(NSUInteger i) { HTPNSetValue(@"perRow", @(i + 5)); HTPNDockReload(); [weakList reload]; });
         };
         [rows addObject:per];
+        HTPNLine *count = [HTPNLine title:@"Số hàng nút" detail:@(HTPNRowCount()).stringValue symbol:nil];
+        count.tap = ^(UIView *s) {
+            Choose(s, @"Số hàng nút", @[@"1", @"2", @"3"], ^(NSUInteger i) { HTPNSetValue(@"rowCount", @(i + 1)); HTPNDockReload(); [weakList reload]; });
+        };
+        [rows addObject:count];
         NSArray *codes = @[@"vi", @"en", @"zh-CN", @"zh-TW", @"ja", @"ko", @"fr"];
         NSArray *names = @[@"Tiếng Việt", @"Tiếng Anh", @"Tiếng Trung giản thể", @"Tiếng Trung phồn thể", @"Tiếng Nhật", @"Tiếng Hàn", @"Tiếng Pháp"];
         NSUInteger now = [codes indexOfObject:[HTPNPrefs() stringForKey:@"translateTo"] ?: @"vi"];
@@ -579,59 +523,5 @@ void HTPNShowTabs(void) { Present([[HTPNTabGrid alloc] initWithCollectionViewLay
         }
         return @[rows, saving, @[d]];
     };
-    [self.navigationController pushViewController:list animated:YES];
+    Present(list, NO);
 }
-- (void)commit {
-    // Hàng quá số nút cho phép thì nút cuối về lại danh sách bên dưới.
-    for (int i = 0; i < 2; i++) while ((NSInteger)_groups[i].count > HTPNPerRow()) {
-        [_groups[2] insertObject:_groups[i].lastObject atIndex:0];
-        [_groups[i] removeLastObject];
-    }
-    HTPNSetRows([_groups[0] copy], [_groups[1] copy]);
-    dispatch_async(dispatch_get_main_queue(), ^{ [self.collectionView reloadData]; });
-}
-- (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)v { return 3; }
-- (NSInteger)collectionView:(UICollectionView *)v numberOfItemsInSection:(NSInteger)s { return _groups[s].count; }
-- (UICollectionViewCell *)collectionView:(UICollectionView *)v cellForItemAtIndexPath:(NSIndexPath *)p {
-    HTPNPickCell *c = [v dequeueReusableCellWithReuseIdentifier:@"p" forIndexPath:p];
-    NSString *a = _groups[p.section][p.item];
-    c.icon.image = [UIImage systemImageNamed:HTPNActionSymbol(a)] ?: [UIImage systemImageNamed:@"circle"];
-    c.name.text = HTPNActionTitle(a);
-    c.mark.image = [UIImage systemImageNamed:p.section < 2 ? @"minus.circle.fill" : @"plus.circle.fill"];
-    c.accessibilityLabel = [NSString stringWithFormat:@"%@ %@", p.section < 2 ? @"Bỏ" : @"Thêm", c.name.text];
-    return c;
-}
-- (UICollectionReusableView *)collectionView:(UICollectionView *)v viewForSupplementaryElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p {
-    UICollectionReusableView *h = [v dequeueReusableSupplementaryViewOfKind:k withReuseIdentifier:@"h" forIndexPath:p];
-    UILabel *l = (UILabel *)[h viewWithTag:7];
-    if (!l) {
-        l = [[UILabel alloc] initWithFrame:CGRectMake(18, 10, 340, 22)];
-        l.tag = 7;
-        l.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
-        l.textColor = HTPNColor(@"ink");
-        [h addSubview:l];
-    }
-    l.text = p.section == 2 ? @"Chạm hoặc giữ và kéo lên để thêm" : [NSString stringWithFormat:@"Hàng %ld: %lu/%ld", (long)p.section + 1, (unsigned long)_groups[p.section].count, (long)HTPNPerRow()];
-    return h;
-}
-- (BOOL)collectionView:(UICollectionView *)v canMoveItemAtIndexPath:(NSIndexPath *)p { return YES; }
-- (void)collectionView:(UICollectionView *)v moveItemAtIndexPath:(NSIndexPath *)from toIndexPath:(NSIndexPath *)to {
-    NSString *a = _groups[from.section][from.item];
-    [_groups[from.section] removeObjectAtIndex:from.item];
-    [_groups[to.section] insertObject:a atIndex:MIN((NSUInteger)to.item, _groups[to.section].count)];
-    [self commit];
-}
-- (void)collectionView:(UICollectionView *)v didSelectItemAtIndexPath:(NSIndexPath *)p {
-    NSString *a = _groups[p.section][p.item];
-    NSInteger to = 2;
-    if (p.section == 2) {
-        to = (NSInteger)_groups[0].count < HTPNPerRow() ? 0 : (NSInteger)_groups[1].count < HTPNPerRow() ? 1 : -1;
-        if (to < 0) { HTPNToast(@"Hai hàng đã đầy, bỏ bớt một nút trước", nil, nil); return; }
-    }
-    [_groups[p.section] removeObjectAtIndex:p.item];
-    if (to == 2) [_groups[2] insertObject:a atIndex:0]; else [_groups[to] addObject:a];
-    [self commit];
-}
-@end
-
-void HTPNShowCustomize(void) { Present([[HTPNPicker alloc] initWithCollectionViewLayout:Layout()], NO); }
