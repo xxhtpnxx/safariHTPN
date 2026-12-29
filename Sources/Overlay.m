@@ -434,12 +434,14 @@ static const CGFloat kTile = 44, kTileGap = 5;
     for (NSString *a in HTPNAllActions()) {
         HTPNTile *t = [[HTPNTile alloc] initWithAction:a];
         [t addTarget:self action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside];
-        UILongPressGestureRecognizer *g = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(drag:)];
-        g.minimumPressDuration = 0.18;
-        [t addGestureRecognizer:g];
         tiles[a] = t;
     }
     _tiles = tiles;
+    // Cử chỉ gắn vào bảng, không gắn vào từng nút: nút đổi chỗ chứa giữa lúc kéo thì cử chỉ không bị ngắt.
+    UILongPressGestureRecognizer *g = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(drag:)];
+    g.minimumPressDuration = 0.18;
+    g.delegate = self;
+    [_sheet addGestureRecognizer:g];
     self.accessibilityViewIsModal = YES;
     return self;
 }
@@ -514,11 +516,19 @@ static NSArray *Copy(NSArray *rows) {
     _pool = [pool mutableCopy];
 }
 
+- (HTPNTile *)tileAt:(CGPoint)p {
+    UIView *v = [_sheet hitTest:p withEvent:nil];
+    while (v && ![v isKindOfClass:HTPNTile.class]) v = v.superview;
+    return (HTPNTile *)v;
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)touch { return [self tileAt:[touch locationInView:_sheet]] != nil; }
+
 - (void)drag:(UILongPressGestureRecognizer *)g {
-    HTPNTile *t = (HTPNTile *)g.view;
     CGPoint p = [g locationInView:_sheet];
+    HTPNTile *t = g.state == UIGestureRecognizerStateBegan ? [self tileAt:p] : _held;
+    if (!t) return;
     if (g.state == UIGestureRecognizerStateBegan) {
-        if (_held) return;
         _undoRows = Copy(_rows);
         _undoPool = [_pool copy];
         _held = t;
@@ -534,7 +544,6 @@ static NSArray *Copy(NSArray *rows) {
         [[UIImpactFeedbackGenerator new] impactOccurred];
         [UIView animateWithDuration:Motion() animations:^{ t.transform = CGAffineTransformMakeScale(1.18, 1.18); t.alpha = 0.92; }];
     }
-    if (t != _held) return;
     t.center = CGPointMake(p.x + _grab.x, p.y + _grab.y);
 
     BOOL cancelled = g.state == UIGestureRecognizerStateCancelled || g.state == UIGestureRecognizerStateFailed;
